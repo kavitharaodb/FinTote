@@ -92,7 +92,7 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function money(n) {
     var code = S.cur || "INR";
-    try { return new Intl.NumberFormat(code === "INR" ? "en-IN" : undefined, { style: "currency", currency: code, currencyDisplay: "code", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n); }
+    try { return new Intl.NumberFormat(code === "INR" ? "en-IN" : undefined, { style: "currency", currency: code, currencyDisplay: "code", maximumFractionDigits: 2, minimumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
     catch (e) { return code + " " + Math.round(n * 100) / 100; }
   }
   function curSymbol() { return S.cur || "INR"; }
@@ -543,7 +543,19 @@
       });
       if (!added.length) { alert("No entries found in that file."); return; }
       if (!confirm("Replace your current data with " + added.length + " entries from this file?")) return;
-      S.entries = added; save(); renderBackup(); alert("Restored " + added.length + " entries.");
+      S.entries = added;
+      // rebuild repeating entries so Monthly/Yearly items keep adding themselves after a restore
+      var recs = {};
+      added.forEach(function (e) {
+        if (!e.rep) return;
+        var key = e.item + "|" + e.rep + "|" + e.cat, r = recs[key];
+        if (!r) r = recs[key] = { id: uid(), item: e.item, cat: e.cat, k: e.k, t: e.t, a: e.a, start: e.d, rep: e.rep, last: e.d };
+        if (e.d < r.start) r.start = e.d;
+        if (e.d >= r.last) { r.last = e.d; r.a = e.a; }
+        e.rec = r.id;
+      });
+      S.rec = Object.keys(recs).map(function (k) { return recs[k]; });
+      save(); runRecurring(); renderBackup(); alert("Restored " + added.length + " entries.");
     };
     rd.readAsText(f); this.value = "";
   });
@@ -624,7 +636,7 @@
     if (!confirm("Remove the PIN? Anyone with your phone could then open FinTote.")) return;
     delete S.pin; save(); renderPinState();
   });
-  var locked = false;
+  var locked = false, tries = 0;
   function lock() {
     if (!S.pin) return;
     locked = true; $("lock").hidden = false; $("pinMsg").textContent = "";
@@ -635,7 +647,14 @@
     if (i.value.length < 4) return;
     hashPin(i.value, S.pin.salt).then(function (h) {
       if (h === S.pin.h) { locked = false; $("lock").hidden = true; i.value = ""; what.focus(); }
-      else { $("pinMsg").textContent = "Wrong PIN. Try again."; i.value = ""; i.classList.remove("shake"); void i.offsetWidth; i.classList.add("shake"); }
+      else {
+        // after 5 wrong tries, wait 30 seconds before the next try
+        tries++; i.value = ""; i.classList.remove("shake"); void i.offsetWidth; i.classList.add("shake");
+        if (tries >= 5) {
+          tries = 0; i.disabled = true; $("pinMsg").textContent = "Too many wrong tries. Wait 30 seconds.";
+          setTimeout(function () { i.disabled = false; $("pinMsg").textContent = ""; i.focus(); }, 30000);
+        } else $("pinMsg").textContent = "Wrong PIN. Try again.";
+      }
     });
   });
   $("forgot").addEventListener("click", function () {
