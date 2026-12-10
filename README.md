@@ -10,11 +10,12 @@ It's small (about 100 KB), works offline, and keeps your data only on your phone
 3. **Money:** enter the amount.
 4. **Expense / Earning:** Expense is selected by default. Tap **Earning** for income.
 5. **Recurrence:** One-off by default. Choose **Monthly** or **Yearly** for things like rent, EMI or salary, and the app adds them automatically.
-6. Tap **Save**.
+6. **Essential / Optional / Luxury:** the app picks one by itself from the item. Tap to change it, and the app remembers your choice for that word.
+7. Tap **Save**.
 
-The app sorts each entry into a category by itself, such as Household, Commute, Personal, Utilities or Medical. It also marks each expense as **Essential** or **Optional**. If a category is wrong, open **Report**, tap the entry and change it. The app remembers the change for that word.
+The app sorts each entry into a category by itself, such as Household, Commute, Personal, Utilities or Medical. It also marks each expense as **Essential**, **Optional** or **Luxury**. If a category is wrong, open **Report**, tap the entry and change it. The app remembers the change for that word.
 
-**Report** shows totals for a Day, Month or Year, Mid term (3 to 5 years) or Long term (5 to 10 years). It covers Earnings, Spent (split into Essential and Optional), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
+**Report** shows totals for a Day, Month or Year, Mid term (3 to 5 years) or Long term (5 to 10 years). It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
 
 **Settings** has the currency, your repeating entries, export and restore of all data as CSV, and a button to delete all data.
 

@@ -28,7 +28,7 @@
   var WORDS = {}, CATS = {}; // CATS: name -> kind
   Object.keys(DICT).forEach(function (cat) {
     var c = DICT[cat]; CATS[cat] = c.k;
-    ["E", "O"].forEach(function (t) {
+    ["E", "O", "L"].forEach(function (t) {
       if (!c[t]) return;
       c[t].split(",").forEach(function (w) {
         w = norm(w); if (w && !WORDS[w]) WORDS[w] = { cat: cat, k: c.k, t: c.k === "expense" ? t : "" };
@@ -77,6 +77,7 @@
   }
 
   /* ---------- helpers ---------- */
+  var TAGS = { E: "Essential", O: "Optional", L: "Luxury" };
   function today() { var d = new Date(); return iso(d); }
   function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -108,7 +109,20 @@
     K = k;
     [].forEach.call($("kind").children, function (b) { b.classList.toggle("on", b.dataset.k === k); });
   }
-  $("kind").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { setKind(b.dataset.k); renderSugg(); } });
+  $("kind").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { setKind(b.dataset.k); renderSugg(); autoTag(); } });
+  // Essential / Optional / Luxury: set automatically from the item, can be changed by tapping
+  var T = "E", tagTouched = false, autoT = "E";
+  function setTag(t) { T = t; [].forEach.call($("tagSel").children, function (b) { b.classList.toggle("on", b.dataset.t === t); }); }
+  function autoTag() {
+    var text = what.value.replace(/\s+\d[\d,]*\.?\d*$/, "").trim();
+    var c = text ? classify(text) : null;
+    var isExp = K === "expense" && (!c || c.k === "expense");
+    $("tagSel").hidden = !isExp;
+    autoT = c && c.t ? c.t : "E";
+    if (!tagTouched) setTag(autoT);
+  }
+  $("tagSel").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { tagTouched = true; setTag(b.dataset.t); } });
+  what.addEventListener("input", autoTag);
 
   var hi = -1, items = [];
   function renderSugg() {
@@ -138,6 +152,7 @@
     var num = (what.value.match(/(\d[\d,]*\.?\d*)\s*$/) || [])[1];
     what.value = cap(w); sugg.hidden = true;
     var c = lookup(w); if (c && c.k === "earning") setKind("earning");
+    autoTag();
     if (num && !amount.value) amount.value = num.replace(/,/g, "");
     amount.focus();
   }
@@ -155,6 +170,10 @@
     if (K === "earning" && c.k !== "earning") {
       c = { cat: "Other Income", k: "earning", t: "" };
     }
+    if (c.k === "expense") {
+      if (T !== c.t) S.learned[norm(text)] = { cat: c.cat, t: T }; // remember the user's choice for this word
+      c = { cat: c.cat, k: c.k, t: T };
+    }
     var e2 = { id: uid(), d: dateIn.value || today(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.t, a: Math.round(n * 100) / 100 };
     S.entries.push(e2);
     if (repSel.value) {
@@ -163,8 +182,8 @@
     }
     var key = norm(text); S.use[key] = (S.use[key] || 0) + 1;
     save();
-    flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? (c.t === "E" ? " · Essential" : " · Optional") : "") + (repSel.value ? (repSel.value === "M" ? " · Monthly" : " · Yearly") : ""));
-    what.value = ""; amount.value = ""; sugg.hidden = true; repSel.value = ""; setKind("expense"); what.focus();
+    flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? " · " + TAGS[c.t] : "") + (repSel.value ? (repSel.value === "M" ? " · Monthly" : " · Yearly") : ""));
+    what.value = ""; amount.value = ""; sugg.hidden = true; repSel.value = ""; setKind("expense"); tagTouched = false; autoTag(); what.focus();
   });
   what.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (sugg.hidden || hi < 0)) {
@@ -254,12 +273,12 @@
   }
   function inRange() { var r = range(); return S.entries.filter(function (e) { return e.d >= r[0] && e.d <= r[1]; }); }
   function totals(list) {
-    var t = { earn: 0, ess: 0, opt: 0, inv: 0 };
+    var t = { earn: 0, ess: 0, opt: 0, lux: 0, inv: 0 };
     list.forEach(function (e) {
       if (e.k === "earning") t.earn += e.a; else if (e.k === "investment") t.inv += e.a;
-      else if (e.t === "O") t.opt += e.a; else t.ess += e.a;
+      else if (e.t === "O") t.opt += e.a; else if (e.t === "L") t.lux += e.a; else t.ess += e.a;
     });
-    t.spend = t.ess + t.opt; t.left = t.earn - t.spend - t.inv;
+    t.spend = t.ess + t.opt + t.lux; t.left = t.earn - t.spend - t.inv;
     return t;
   }
   function renderPick() {
@@ -295,8 +314,8 @@
     $("stats").innerHTML =
       stat("Earnings", t.earn, "inc") + stat("Spent", t.spend) +
       stat("Essential", t.ess, "tagE") + stat("Optional", t.opt, "tagO") +
-      stat("Investment", t.inv) +
-      stat("Surplus / Deficit", t.left, t.left >= 0 ? "pos" : "neg");
+      stat("Luxury", t.lux, "tagL") + stat("Investment", t.inv) +
+      stat("Surplus / Deficit", t.left, t.left >= 0 ? "pos" : "neg", true);
     // by category
     var by = {};
     list.forEach(function (e) { var k = e.k === "expense" ? e.cat : e.cat; by[k] = by[k] || { a: 0, k: e.k }; by[k].a += e.a; });
@@ -339,9 +358,10 @@
   }
   function order(k) { return k === "earning" ? 0 : k === "expense" ? 1 : 2; }
   function kindLabel(k) { return k === "earning" ? "income" : k === "investment" ? "investment" : ""; }
-  function stat(n, v, cls) { return "<div class='stat'><span>" + n + "</span><b class='" + (cls || "") + "'>" + money(v) + "</b></div>"; }
+  function stat(n, v, cls, wide) { return "<div class='stat" + (wide ? " wide" : "") + "'><span>" + n + "</span><b class='" + (cls || "") + "'>" + money(v) + "</b></div>"; }
   function entryLi(e) {
-    var tag = e.k === "expense" ? (e.t === "O" ? "<span class='tagO'>Optional</span>" : "<span class='tagE'>Essential</span>") : kindLabel(e.k);
+    var tg = e.t || "E";
+    var tag = e.k === "expense" ? "<span class='tag" + tg + "'>" + TAGS[tg] + "</span>" : kindLabel(e.k);
     return "<li data-id='" + e.id + "'><div class='l'><div>" + esc(e.item) + "</div><small>" + niceDate(e.d) + " · " + esc(e.cat) + " · " + tag + "</small></div><b class='" + (e.k === "earning" ? "inc" : "") + "'>" + money(e.a) + "</b></li>";
   }
 
@@ -366,7 +386,7 @@
       "<label class='field'><span>Amount</span><input id='eAmt' type='number' inputmode='decimal' step='0.01' value='" + e.a + "'></label></div>" +
       "<label class='field' style='margin-top:10px'><span>Date</span><input id='eDate' type='date' value='" + e.d + "'></label>" +
       "<div id='eCats'>" + catChips(st.cat) + "</div>" +
-      "<div id='eTag'><div class='grp'>Type</div><div class='chips'><button type='button' data-t='E'>Essential</button><button type='button' data-t='O'>Optional</button></div></div>" +
+      "<div id='eTag'><div class='grp'>Type</div><div class='chips'><button type='button' data-t='E'>Essential</button><button type='button' data-t='O'>Optional</button><button type='button' data-t='L'>Luxury</button></div></div>" +
       "<button class='primary' id='eSave' type='button'>Save</button>" +
       "<div class='row2'><button class='ghost' id='eCancel' type='button'>Cancel</button><button class='danger' id='eDel' type='button' style='margin:8px 0'>Delete</button></div>"
     );
@@ -395,12 +415,12 @@
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Category", "Essential/Optional", "Amount"];
+  var HEAD = ["Date", "Item", "Type", "Category", "Essential/Optional/Luxury", "Amount"];
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
     return [HEAD.join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
       return [e.d, e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend", e.cat,
-        e.k === "expense" ? (e.t === "O" ? "Optional" : "Essential") : "", e.a].map(csvCell).join(",");
+        e.k === "expense" ? TAGS[e.t || "E"] : "", e.a].map(csvCell).join(",");
     })).join("\n");
   }
   function download(name, text) {
@@ -412,7 +432,7 @@
     var list = inRange(), t = totals(list), by = {};
     list.forEach(function (e) { if (e.k === "expense") by[e.cat] = (by[e.cat] || 0) + e.a; });
     var lines = ["FinTote report: " + label(), "",
-      "Earnings: " + money(t.earn), "Spent: " + money(t.spend), "  Essential: " + money(t.ess), "  Optional: " + money(t.opt),
+      "Earnings: " + money(t.earn), "Spent: " + money(t.spend), "  Essential: " + money(t.ess), "  Optional: " + money(t.opt), "  Luxury: " + money(t.lux),
       "Investment: " + money(t.inv), "Surplus / Deficit: " + money(t.left), ""];
     var cats = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
     if (cats.length) { lines.push("Spending by category:"); cats.forEach(function (c) { lines.push("  " + c + ": " + money(by[c])); }); }
@@ -447,7 +467,7 @@
         if (r.length < 6 || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) return;
         var a = parseFloat(r[5]); if (!(a > 0)) return;
         var cat = CATS[r[3]] ? r[3] : classify(r[1]).cat, k = CATS[cat];
-        added.push({ id: uid(), d: r[0], item: r[1], cat: cat, k: k, t: k === "expense" ? (r[4] === "Optional" ? "O" : "E") : "", a: a });
+        added.push({ id: uid(), d: r[0], item: r[1], cat: cat, k: k, t: k === "expense" ? (r[4] === "Optional" ? "O" : r[4] === "Luxury" ? "L" : "E") : "", a: a });
       });
       if (!added.length) { alert("No entries found in that file."); return; }
       if (!confirm("Replace your current data with " + added.length + " entries from this file?")) return;

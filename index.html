@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FinTote</title>
 <meta name="description" content="Simple everyday money tracker">
-<meta name="theme-color" content="#f7f5fb">
+<meta name="theme-color" content="#faf6f5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -19,7 +19,7 @@
   <!-- ADD: landing page -->
   <section id="view-add" class="view active">
     <div class="hero">
-      <div class="brand">FinTote</div>
+      <div class="brand"><img src="icons/logo.png" alt="" width="40" height="40"><span>FinTote</span></div>
       <form id="box" autocomplete="off">
         <label class="box"><span class="lbl">Date</span><input id="date" type="date" aria-label="Date"></label>
         <label class="box"><span class="lbl">Item</span><input id="what" type="text" placeholder="e.g. food" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Item"></label>
@@ -31,6 +31,9 @@
         <label class="box"><span class="lbl">Recurrence</span>
           <select id="rep" aria-label="Recurrence"><option value="">One-off</option><option value="M">Monthly</option><option value="Y">Yearly</option></select>
         </label>
+        <div class="seg" id="tagSel" role="group" aria-label="Essential, optional or luxury">
+          <button type="button" data-t="E" class="on">Essential</button><button type="button" data-t="O">Optional</button><button type="button" data-t="L">Luxury</button>
+        </div>
         <button type="submit" id="go" class="primary">Save</button>
       </form>
       <div id="flash" class="flash"></div>
