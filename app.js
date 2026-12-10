@@ -441,14 +441,13 @@
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount", "Recurrence", "Currency"];
+  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Currency", "Amount", "Recurrence"];
   var REP = { M: "Monthly", Y: "Yearly" };
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
-    var head = HEAD.slice(); head[6] = "Amount (" + (S.cur || "INR") + ")";
-    return [head.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
+    return [HEAD.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
       return [niceDate(e.d), e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
-        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a, REP[e.rep] || "One-off", S.cur || "INR"].map(csvCell).join(",");
+        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, S.cur || "INR", e.a, REP[e.rep] || "One-off"].map(csvCell).join(",");
     })).join("\n");
   }
   function download(name, text) {
@@ -527,14 +526,18 @@
     var rd = new FileReader();
     rd.onload = function () {
       var rows = parseCSV(String(rd.result).replace(/^﻿/, "")), added = [];
-      var newFmt = rows[0] && rows[0].some(function (h) { return /broad/i.test(h); }); // older backups had no Broad column
+      var hdr = (rows[0] || []).map(function (h) { return h.trim(); });
+      var newFmt = hdr.some(function (h) { return /broad/i.test(h); }); // older backups had no Broad column
+      function col(name) { for (var i = 0; i < hdr.length; i++) if (hdr[i] === name || hdr[i].indexOf(name + " (") === 0) return i; return -1; }
       rows.slice(1).forEach(function (r) {
         var d = parseDate(r[0]); if (r.length < 6 || !d) return;
-        var a = parseFloat(newFmt ? r[6] : r[5]); if (!(a > 0)) return;
-        var catIn = newFmt ? r[5] : r[3], cls = newFmt ? r[3] : r[4];
+        // find columns by heading, so older backup layouts still restore
+        var a = parseFloat(newFmt ? r[col("Amount")] : r[5]); if (!(a > 0)) return;
+        var catIn = newFmt ? r[col("Category")] : r[3], cls = newFmt ? r[col("Class")] : r[4];
         var cat = CATS[catIn] ? catIn : classify(r[1]).cat, k = CATS[cat].k;
         var ne = { id: uid(), d: d, item: r[1], cat: cat, k: k, t: k === "expense" ? (cls === "Optional" ? "O" : cls === "Luxury" ? "L" : "E") : "", a: a };
-        if (newFmt && r[7] === "Monthly") ne.rep = "M"; else if (newFmt && r[7] === "Yearly") ne.rep = "Y";
+        var rp = newFmt && col("Recurrence") >= 0 ? r[col("Recurrence")] : "";
+        if (rp === "Monthly") ne.rep = "M"; else if (rp === "Yearly") ne.rep = "Y";
         added.push(ne);
       });
       if (!added.length) { alert("No entries found in that file."); return; }
