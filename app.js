@@ -434,7 +434,7 @@
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Class", "Broad", "Category", "Amount"];
+  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount"];
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
     return [HEAD.join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
@@ -518,7 +518,7 @@
     var rd = new FileReader();
     rd.onload = function () {
       var rows = parseCSV(String(rd.result).replace(/^﻿/, "")), added = [];
-      var newFmt = rows[0] && rows[0].indexOf("Broad") >= 0; // older backups had no Broad column
+      var newFmt = rows[0] && rows[0].some(function (h) { return /broad/i.test(h); }); // older backups had no Broad column
       rows.slice(1).forEach(function (r) {
         if (r.length < 6 || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) return;
         var a = parseFloat(newFmt ? r[6] : r[5]); if (!(a > 0)) return;
