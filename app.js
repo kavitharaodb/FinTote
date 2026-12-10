@@ -446,14 +446,14 @@
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount", "Recurrence"];
+  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount", "Recurrence", "Currency"];
   var REP = { M: "Monthly", Y: "Yearly" };
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
     var head = HEAD.slice(); head[6] = "Amount (" + (S.cur || "INR") + ")";
     return [head.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
       return [niceDate(e.d), e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
-        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a, REP[e.rep] || "One-off"].map(csvCell).join(",");
+        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a, REP[e.rep] || "One-off", curSymbol() + " " + (S.cur || "INR")].map(csvCell).join(",");
     })).join("\n");
   }
   function download(name, text) {
