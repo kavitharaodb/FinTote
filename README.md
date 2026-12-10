@@ -13,7 +13,14 @@ It's small (about 100 KB), works offline, and keeps your data only on your phone
 6. **Essential / Optional / Luxury:** the app picks one by itself from the item. Tap to change it, and the app remembers your choice for that word.
 7. Tap **Save**.
 
-The app sorts each entry into a category by itself, such as Household, Commute, Personal, Utilities or Medical. It also marks each expense as **Essential**, **Optional** or **Luxury**. If a category is wrong, open **Report**, tap the entry and change it. The app remembers the change for that word.
+The app classifies each entry by itself, on four levels:
+
+1. **Class:** Essential, Optional or Luxury
+2. **Broad:** Household, Housing & Bills, Personal, Commute, Health, Education, Leisure, Financial, Gifts & Giving, Others
+3. **Category:** for example Food, Fuel, Rent or Beauty & Grooming
+4. **Item:** what you typed
+
+For example, "food order" becomes Optional › Household › Food › Food order. Earnings (Salary, Interest & Dividend, Rental Income, Capital Gains, Other Income) and Investment (SIP / MF, RD, FD, Stocks / Bonds, PPF, Other Investment) have no class. The word list in `dict.js` has about 1,000 everyday expense types. If a category is wrong, open **Report**, tap the entry and change it. In Report, tap a broad group to see its categories. The app remembers the change for that word.
 
 **Report** has Daily, Monthly, Yearly, Mid Term (3 to 5 years) and Long Term (5 to 10 years) views. It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
 

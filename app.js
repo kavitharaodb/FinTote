@@ -10,7 +10,7 @@
     ["JPY", "¥ Japanese Yen"], ["LKR", "Rs Sri Lankan Rupee"], ["NPR", "Rs Nepalese Rupee"], ["BDT", "৳ Bangladeshi Taka"]
   ];
   // Words shown first when they match what is typed.
-  var PRI = ["food","fuel","fruits","fees","groceries","gas","gift","milk","medicine","movie","rent","recharge",
+  var PRI = ["food","food order","fuel","fruits","fees","groceries","gas","gift","milk","medicine","movie","rent","recharge",
     "salary","sip","vegetables","electricity","eating out","doctor","dining","clothes","taxi","auto","tea",
     "travel","internet","water","petrol","shoes","books","bus","bread","bank charges","cab","coffee","dal",
     "emi","eggs","haircut","insurance premium","jewellery","kids","lunch out","maid","netflix","oil","parking",
@@ -25,19 +25,24 @@
   function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 
   /* ---------- word index ---------- */
-  var WORDS = {}, CATS = {}; // CATS: name -> kind
-  Object.keys(DICT).forEach(function (cat) {
-    var c = DICT[cat]; CATS[cat] = c.k;
-    ["E", "O", "L"].forEach(function (t) {
-      if (!c[t]) return;
-      c[t].split(",").forEach(function (w) {
-        w = norm(w); if (w && !WORDS[w]) WORDS[w] = { cat: cat, k: c.k, t: c.k === "expense" ? t : "" };
+  // Levels: Class (E/O/L) > Broad > Category > Item (what the user types)
+  var WORDS = {}, CATS = {}, BROADS = Object.keys(DICT); // CATS: category -> { b: broad, k: kind }
+  BROADS.forEach(function (b) {
+    var B = DICT[b];
+    Object.keys(B.cats).forEach(function (cat) {
+      var c = B.cats[cat]; CATS[cat] = { b: b, k: B.k };
+      ["E", "O", "L"].forEach(function (t) {
+        if (!c[t]) return;
+        c[t].split(",").forEach(function (w) {
+          w = norm(w); if (w && !WORDS[w]) WORDS[w] = { cat: cat, k: B.k, t: B.k === "expense" ? t : "" };
+        });
       });
     });
   });
+  function broadOf(cat) { return CATS[cat] ? CATS[cat].b : "Others"; }
   function norm(s) { return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function lookup(w) {
-    if (S.learned[w]) { var l = S.learned[w]; return { cat: l.cat, k: CATS[l.cat] || "expense", t: l.t }; }
+    if (S.learned[w]) { var l = S.learned[w]; return { cat: l.cat, k: CATS[l.cat] ? CATS[l.cat].k : "expense", t: l.t }; }
     return WORDS[w] || null;
   }
   function classify(text) {
@@ -318,9 +323,13 @@
       stat("Essential", t.ess, "tagE") + stat("Optional", t.opt, "tagO") +
       stat("Luxury", t.lux, "tagL") + stat("Investment", t.inv) +
       stat("Surplus / Deficit", t.left, t.left >= 0 ? "pos" : "neg", true);
-    // by category
+    // by broad, then category
     var by = {};
-    list.forEach(function (e) { var k = e.k === "expense" ? e.cat : e.cat; by[k] = by[k] || { a: 0, k: e.k }; by[k].a += e.a; });
+    list.forEach(function (e) {
+      var b = broadOf(e.cat);
+      by[b] = by[b] || { a: 0, k: e.k, c: {} }; by[b].a += e.a;
+      by[b].c[e.cat] = (by[b].c[e.cat] || 0) + e.a;
+    });
     var cats = Object.keys(by).sort(function (a, b) { return order(by[a].k) - order(by[b].k) || by[b].a - by[a].a; });
     var max = Math.max.apply(null, cats.map(function (c) { return by[c].k === "expense" ? by[c].a : 0; }).concat([1]));
     var rows = "";
@@ -340,11 +349,14 @@
     } else $("rowsTitle").textContent = "";
     $("sumRows").innerHTML = rows;
     // category list (always)
-    $("entTitle").textContent = cats.length ? "By category" : "";
-    var catHtml = cats.map(function (c) {
+    $("entTitle").textContent = cats.length ? "By category · tap to open" : "";
+    var catHtml = cats.map(function (c, i) {
       var b = by[c], cls = b.k === "earning" ? "inc" : "";
       var bar = b.k === "expense" ? "<div class='bar'><i style='width:" + Math.round(b.a / max * 100) + "%'></i></div>" : "";
-      return "<li data-c='" + esc(c) + "'><div class='l' style='flex:1'><div>" + esc(c) + " <small>" + kindLabel(b.k) + "</small></div>" + bar + "</div><b class='" + cls + "'>" + money(b.a) + "</b></li>";
+      var subs = Object.keys(b.c).sort(function (x, y) { return b.c[y] - b.c[x]; }).map(function (sc) {
+        return "<li class='sub' data-g='" + i + "' hidden><span>" + esc(sc) + "</span><span>" + money(b.c[sc]) + "</span></li>";
+      }).join("");
+      return "<li class='broad' data-g='" + i + "'><div class='l' style='flex:1'><div><span class='caret'>›</span> " + esc(c) + "</div>" + bar + "</div><b class='" + cls + "'>" + money(b.a) + "</b></li>" + subs;
     }).join("");
     // entries for day / month
     var entHtml = "";
@@ -356,6 +368,12 @@
     if (!list.length) $("entries").innerHTML = "<li class='muted'>No entries for " + esc(label()) + ".</li>";
     [].forEach.call($("entries").querySelectorAll("li[data-id]"), function (li) {
       li.addEventListener("click", function () { editEntry(li.dataset.id); });
+    });
+    [].forEach.call($("entries").querySelectorAll("li.broad"), function (li) {
+      li.addEventListener("click", function () {
+        var open = li.classList.toggle("open");
+        [].forEach.call($("entries").querySelectorAll("li.sub[data-g='" + li.dataset.g + "']"), function (x) { x.hidden = !open; });
+      });
     });
   }
   function order(k) { return k === "earning" ? 0 : k === "expense" ? 1 : 2; }
@@ -372,9 +390,8 @@
   function closeSheet() { $("sheet").hidden = true; }
   $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet" && S.cur) closeSheet(); });
   function catChips(sel) {
-    var groups = [["expense", "Spending"], ["earning", "Income"], ["investment", "Investment"]];
-    return groups.map(function (g) {
-      return "<div class='grp'>" + g[1] + "</div><div class='chips'>" + Object.keys(CATS).filter(function (c) { return CATS[c] === g[0]; }).map(function (c) {
+    return BROADS.map(function (b) {
+      return "<div class='grp'>" + esc(b) + "</div><div class='chips'>" + Object.keys(CATS).filter(function (c) { return CATS[c].b === b; }).map(function (c) {
         return "<button type='button' data-cat='" + esc(c) + "'" + (c === sel ? " class='on'" : "") + ">" + esc(c) + "</button>";
       }).join("") + "</div>";
     }).join("");
@@ -395,7 +412,7 @@
     function paint() {
       [].forEach.call(document.querySelectorAll("#eCats button"), function (b) { b.classList.toggle("on", b.dataset.cat === st.cat); });
       [].forEach.call(document.querySelectorAll("#eTag button"), function (b) { b.classList.toggle("on", b.dataset.t === st.t); });
-      $("eTag").style.display = CATS[st.cat] === "expense" ? "" : "none";
+      $("eTag").style.display = CATS[st.cat].k === "expense" ? "" : "none";
     }
     paint();
     $("eCats").addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) { st.cat = b.dataset.cat; paint(); } });
@@ -408,7 +425,7 @@
     $("eSave").onclick = function () {
       var a = parseFloat($("eAmt").value), item = $("eItem").value.trim();
       if (!(a > 0) || !item) return;
-      var k = CATS[st.cat], t = k === "expense" ? st.t : "";
+      var k = CATS[st.cat].k, t = k === "expense" ? st.t : "";
       // remember the user's choice for this word if the category or type changed
       if (st.cat !== e.cat || t !== (e.t || "")) S.learned[norm(item)] = { cat: st.cat, t: t };
       e.item = cap(norm(item)); e.a = Math.round(a * 100) / 100; e.d = $("eDate").value || e.d; e.cat = st.cat; e.k = k; e.t = t;
@@ -417,12 +434,12 @@
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Category", "Essential/Optional/Luxury", "Amount"];
+  var HEAD = ["Date", "Item", "Type", "Class", "Broad", "Category", "Amount"];
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
     return [HEAD.join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
-      return [e.d, e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend", e.cat,
-        e.k === "expense" ? TAGS[e.t || "E"] : "", e.a].map(csvCell).join(",");
+      return [e.d, e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
+        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a].map(csvCell).join(",");
     })).join("\n");
   }
   function download(name, text) {
@@ -432,12 +449,21 @@
   }
   function reportText() {
     var list = inRange(), t = totals(list), by = {};
-    list.forEach(function (e) { if (e.k === "expense") by[e.cat] = (by[e.cat] || 0) + e.a; });
+    list.forEach(function (e) {
+      if (e.k !== "expense") return;
+      var b = broadOf(e.cat); by[b] = by[b] || { a: 0, c: {} }; by[b].a += e.a; by[b].c[e.cat] = (by[b].c[e.cat] || 0) + e.a;
+    });
     var lines = ["FinTote report: " + label(), "",
       "Earnings: " + money(t.earn), "Spent: " + money(t.spend), "  Essential: " + money(t.ess), "  Optional: " + money(t.opt), "  Luxury: " + money(t.lux),
       "Investment: " + money(t.inv), "Surplus / Deficit: " + money(t.left), ""];
-    var cats = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
-    if (cats.length) { lines.push("Spending by category:"); cats.forEach(function (c) { lines.push("  " + c + ": " + money(by[c])); }); }
+    var bs = Object.keys(by).sort(function (a, b) { return by[b].a - by[a].a; });
+    if (bs.length) {
+      lines.push("Spending by category:");
+      bs.forEach(function (b) {
+        lines.push("  " + b + ": " + money(by[b].a));
+        Object.keys(by[b].c).sort(function (x, y) { return by[b].c[y] - by[b].c[x]; }).forEach(function (c) { lines.push("    - " + c + ": " + money(by[b].c[c])); });
+      });
+    }
     return lines.join("\n");
   }
   $("shareBtn").addEventListener("click", function () {
@@ -487,11 +513,13 @@
     var rd = new FileReader();
     rd.onload = function () {
       var rows = parseCSV(String(rd.result).replace(/^﻿/, "")), added = [];
+      var newFmt = rows[0] && rows[0].indexOf("Broad") >= 0; // older backups had no Broad column
       rows.slice(1).forEach(function (r) {
         if (r.length < 6 || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) return;
-        var a = parseFloat(r[5]); if (!(a > 0)) return;
-        var cat = CATS[r[3]] ? r[3] : classify(r[1]).cat, k = CATS[cat];
-        added.push({ id: uid(), d: r[0], item: r[1], cat: cat, k: k, t: k === "expense" ? (r[4] === "Optional" ? "O" : r[4] === "Luxury" ? "L" : "E") : "", a: a });
+        var a = parseFloat(newFmt ? r[6] : r[5]); if (!(a > 0)) return;
+        var catIn = newFmt ? r[5] : r[3], cls = newFmt ? r[3] : r[4];
+        var cat = CATS[catIn] ? catIn : classify(r[1]).cat, k = CATS[cat].k;
+        added.push({ id: uid(), d: r[0], item: r[1], cat: cat, k: k, t: k === "expense" ? (cls === "Optional" ? "O" : cls === "Luxury" ? "L" : "E") : "", a: a });
       });
       if (!added.length) { alert("No entries found in that file."); return; }
       if (!confirm("Replace your current data with " + added.length + " entries from this file?")) return;
@@ -596,6 +624,18 @@
   });
 
   /* ---------- start ---------- */
+  // Move data saved by earlier versions onto the current categories.
+  (function migrate() {
+    var changed = false;
+    S.entries.forEach(function (e) {
+      if (CATS[e.cat]) return;
+      var c = classify(e.item); e.cat = c.cat; e.k = c.k; if (c.k !== "expense") e.t = ""; else if (!e.t) e.t = c.t;
+      changed = true;
+    });
+    (S.rec || []).forEach(function (r) { if (!CATS[r.cat]) { var c = classify(r.item); r.cat = c.cat; r.k = c.k; changed = true; } });
+    Object.keys(S.learned).forEach(function (w) { if (!CATS[S.learned[w].cat]) { delete S.learned[w]; changed = true; } });
+    if (changed) save();
+  })();
   runRecurring();
   if (S.cur) { curSel.value = S.cur; $("cur").textContent = curSymbol(); } else setup();
   renderPinState(); renderBackup(); lock();

@@ -102,3 +102,10 @@ button,input,select{font:inherit;color:inherit}
 .link{border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px}
 .shake{animation:sh .3s}
 @keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+/* report drill-down */
+.list li.broad{cursor:pointer}
+.caret{display:inline-block;color:var(--muted);transition:transform .2s;margin-right:2px}
+.list li.broad.open .caret{transform:rotate(90deg)}
+.list li.sub{background:#fcf9f8;padding:9px 14px 9px 34px;font-size:14px;color:var(--ink)}
+.list li.sub[hidden]{display:none}
