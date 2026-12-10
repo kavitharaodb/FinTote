@@ -1,0 +1,51 @@
+# FinTote
+
+A simple everyday money tracker for your phone.
+It's small (about 100 KB), works offline, and keeps your data only on your phone.
+
+## How to use it
+
+1. **Date:** set to today. Change it only if you need to.
+2. **Item:** type a few letters, for example `f`, and tap a suggestion such as **Food**. You can also type any word of your own.
+3. **Money:** enter the amount.
+4. **Expense / Earning:** Expense is selected by default. Tap **Earning** for income.
+5. **Recurrence:** One-off by default. Choose **Monthly** or **Yearly** for things like rent, EMI or salary, and the app adds them automatically.
+6. Tap **Save**.
+
+The app sorts each entry into a category by itself, such as Household, Commute, Personal, Utilities or Medical. It also marks each expense as **Essential** or **Optional**. If a category is wrong, open **Report**, tap the entry and change it. The app remembers the change for that word.
+
+**Report** shows totals for a Day, Month or Year, Mid term (3 to 5 years) or Long term (5 to 10 years). It covers Earnings, Spent (split into Essential and Optional), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
+
+**Settings** has the currency, your repeating entries, export and restore of all data as CSV, and a button to delete all data.
+
+## Install on your phone
+
+Open the app link in your phone's browser: `https://<github-username>.github.io/fintote/`
+
+- **Android (Chrome):** tap the ⋮ menu, then **Add to Home screen** (or **Install app**).
+- **iPhone (Safari):** tap the **Share** button, then **Add to Home Screen**.
+
+FinTote then opens from your home screen like any other app, and it works without internet.
+
+> Your data stays in this browser on this phone. Use **Settings → Export** now and then to keep a backup. If you change phones, export on the old one and use **Restore from CSV** on the new one.
+
+## Run your own copy
+
+1. Fork or download this repository.
+2. In the repository's **Settings → Pages**, set the source to **Deploy from a branch**, pick the `main` branch and the `/ (root)` folder, and save.
+3. After about a minute, your link is `https://<your-username>.github.io/fintote/`.
+
+There's no build step, server or account. It's plain HTML, CSS and JavaScript.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The screens |
+| `style.css` | The look |
+| `app.js` | How the app works |
+| `dict.js` | The word list used to classify entries (edit it to add words) |
+| `sw.js` | Lets the app work offline |
+| `manifest.webmanifest`, `icons/` | Lets the phone install it as an app |
+
+When you change any file, also change `VERSION` in `sw.js` so that phones pick up the update.

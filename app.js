@@ -1,0 +1,499 @@
+/* FinTote v1: everything runs on the phone; data is kept in localStorage. */
+(function () {
+  "use strict";
+  var KEY = "fintote.v1";
+  var $ = function (id) { return document.getElementById(id); };
+  var CURRENCIES = [
+    ["INR", "₹ Indian Rupee"], ["USD", "$ US Dollar"], ["EUR", "€ Euro"], ["GBP", "£ British Pound"],
+    ["AED", "AED UAE Dirham"], ["SGD", "S$ Singapore Dollar"], ["AUD", "A$ Australian Dollar"],
+    ["CAD", "C$ Canadian Dollar"], ["MYR", "RM Malaysian Ringgit"], ["SAR", "SAR Saudi Riyal"],
+    ["JPY", "¥ Japanese Yen"], ["LKR", "Rs Sri Lankan Rupee"], ["NPR", "Rs Nepalese Rupee"], ["BDT", "৳ Bangladeshi Taka"]
+  ];
+  // Words shown first when they match what is typed.
+  var PRI = ["food","fuel","fruits","fees","groceries","gas","gift","milk","medicine","movie","rent","recharge",
+    "salary","sip","vegetables","electricity","eating out","doctor","dining","clothes","taxi","auto","tea",
+    "travel","internet","water","petrol","shoes","books","bus","bread","bank charges","cab","coffee","dal",
+    "emi","eggs","haircut","insurance premium","jewellery","kids","lunch out","maid","netflix","oil","parking",
+    "rice","snacks","school fees","toll","tuition","uniform","vegetables","wifi","yoga class","zoo"];
+
+  /* ---------- state ---------- */
+  var S = load();
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.entries) return s; } catch (e) {}
+    return { cur: null, entries: [], learned: {}, use: {}, rec: [] };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+
+  /* ---------- word index ---------- */
+  var WORDS = {}, CATS = {}; // CATS: name -> kind
+  Object.keys(DICT).forEach(function (cat) {
+    var c = DICT[cat]; CATS[cat] = c.k;
+    ["E", "O"].forEach(function (t) {
+      if (!c[t]) return;
+      c[t].split(",").forEach(function (w) {
+        w = norm(w); if (w && !WORDS[w]) WORDS[w] = { cat: cat, k: c.k, t: c.k === "expense" ? t : "" };
+      });
+    });
+  });
+  function norm(s) { return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+  function lookup(w) {
+    if (S.learned[w]) { var l = S.learned[w]; return { cat: l.cat, k: CATS[l.cat] || "expense", t: l.t }; }
+    return WORDS[w] || null;
+  }
+  function classify(text) {
+    var w = norm(text);
+    var hit = lookup(w) || (w.slice(-1) === "s" && lookup(w.slice(0, -1))) || lookup(w + "s");
+    if (hit) return hit;
+    // longest known word or phrase inside the text, e.g. "petrol for car" -> petrol
+    var best = null, padded = " " + w + " ";
+    var all = Object.keys(WORDS).concat(Object.keys(S.learned));
+    for (var i = 0; i < all.length; i++) {
+      var k = all[i];
+      if (k.length > 2 && padded.indexOf(" " + k + " ") >= 0 && (!best || k.length > best.length)) best = k;
+    }
+    if (best) return lookup(best);
+    // start of a known word, e.g. "veg" -> vegetables
+    if (w.length >= 3) {
+      var s = suggest(w, 1)[0];
+      if (s && s.indexOf(w) === 0) return lookup(s);
+    }
+    return { cat: "Others", k: "expense", t: "E" };
+  }
+  function suggest(q, max, only) {
+    q = norm(q); if (!q) return [];
+    var pool = Object.keys(WORDS).concat(Object.keys(S.learned).filter(function (k) { return !WORDS[k]; }));
+    if (only) pool = pool.filter(function (w) { var c = lookup(w); return c && c.k === only; });
+    var res = [];
+    pool.forEach(function (w) {
+      var r;
+      if (w.indexOf(q) === 0) r = 0;
+      else if (w.indexOf(" " + q) > 0) r = 1;
+      else return;
+      var p = PRI.indexOf(w);
+      res.push([w, r, -(S.use[w] || 0), p < 0 ? 999 : p, w.length]);
+    });
+    res.sort(function (a, b) { return a[2] - b[2] || a[1] - b[1] || a[3] - b[3] || a[4] - b[4] || (a[0] < b[0] ? -1 : 1); });
+    return res.slice(0, max || 5).map(function (x) { return x[0]; });
+  }
+
+  /* ---------- helpers ---------- */
+  function today() { var d = new Date(); return iso(d); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  var ACR = /^(fd|rd|sip|mf|ppf|epf|vpf|nps|nsc|kvp|ssy|emi|elss|etf|ipo|sgb|lpg|png|cng|puc|ac|tv|dth|ott|gst|tds|ro|ev|ecg|mri|ngo|lic|atm|pg|ca)$/;
+  function cap(s) { return s.split(" ").map(function (w, i) { return ACR.test(w) ? w.toUpperCase() : i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(" "); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function money(n) {
+    var code = S.cur || "INR";
+    try { return new Intl.NumberFormat(code === "INR" ? "en-IN" : undefined, { style: "currency", currency: code, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n); }
+    catch (e) { return code + " " + Math.round(n * 100) / 100; }
+  }
+  function curSymbol() {
+    try {
+      var p = new Intl.NumberFormat(S.cur === "INR" ? "en-IN" : undefined, { style: "currency", currency: S.cur || "INR" }).formatToParts(0);
+      for (var i = 0; i < p.length; i++) if (p[i].type === "currency") return p[i].value;
+    } catch (e) {}
+    return S.cur || "";
+  }
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function niceDate(d) { var p = d.split("-"); return +p[2] + " " + MONTHS[+p[1] - 1] + " " + p[0]; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  /* ---------- add screen ---------- */
+  var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date"), repSel = $("rep");
+  var dateTouched = false, K = "expense";
+  dateIn.value = today();
+  dateIn.addEventListener("change", function () { if (!dateIn.value) dateIn.value = today(); dateTouched = dateIn.value !== today(); });
+  function setKind(k) {
+    K = k;
+    [].forEach.call($("kind").children, function (b) { b.classList.toggle("on", b.dataset.k === k); });
+  }
+  $("kind").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { setKind(b.dataset.k); renderSugg(); } });
+
+  var hi = -1, items = [];
+  function renderSugg() {
+    var q = what.value.replace(/[\d.,\s]+$/, "");
+    items = suggest(q, 5, K === "earning" ? "earning" : null); hi = -1;
+    if (!items.length || (items.length === 1 && items[0] === norm(q))) { sugg.hidden = true; return; }
+    sugg.innerHTML = items.map(function (w, i) {
+      var c = lookup(w);
+      return '<li data-i="' + i + '"><span>' + esc(cap(w)) + "</span><small>" + esc(c.cat) + "</small></li>";
+    }).join("");
+    sugg.hidden = false;
+  }
+  what.addEventListener("input", renderSugg);
+  what.addEventListener("keydown", function (e) {
+    if (sugg.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      hi = (hi + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      [].forEach.call(sugg.children, function (li, i) { li.classList.toggle("hi", i === hi); });
+    } else if (e.key === "Enter" && hi >= 0) { e.preventDefault(); pick(items[hi]); }
+  });
+  sugg.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  sugg.addEventListener("click", function (e) {
+    var li = e.target.closest("li"); if (li) pick(items[+li.dataset.i]);
+  });
+  function pick(w) {
+    var num = (what.value.match(/(\d[\d,]*\.?\d*)\s*$/) || [])[1];
+    what.value = cap(w); sugg.hidden = true;
+    var c = lookup(w); if (c && c.k === "earning") setKind("earning");
+    if (num && !amount.value) amount.value = num.replace(/,/g, "");
+    amount.focus();
+  }
+  what.addEventListener("blur", function () { setTimeout(function () { sugg.hidden = true; }, 150); });
+
+  $("box").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = what.value.trim(), a = amount.value;
+    var m = text.match(/^(.*?)\s+(\d[\d,]*\.?\d*)$/); // "food 250" typed in the item box
+    if (m && !a) { text = m[1]; a = m[2].replace(/,/g, ""); }
+    if (!text) { what.focus(); return; }
+    var n = parseFloat(a);
+    if (!(n > 0)) { if (document.activeElement === what) { amount.focus(); } else { amount.focus(); flash("Enter the amount", true); } return; }
+    var c = classify(text);
+    if (K === "earning" && c.k !== "earning") {
+      c = { cat: "Other Income", k: "earning", t: "" };
+    }
+    var e2 = { id: uid(), d: dateIn.value || today(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.t, a: Math.round(n * 100) / 100 };
+    S.entries.push(e2);
+    if (repSel.value) {
+      S.rec = S.rec || [];
+      S.rec.push({ id: uid(), item: e2.item, cat: e2.cat, k: e2.k, t: e2.t, a: e2.a, start: e2.d, rep: repSel.value, last: e2.d });
+    }
+    var key = norm(text); S.use[key] = (S.use[key] || 0) + 1;
+    save();
+    flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? (c.t === "E" ? " · Essential" : " · Optional") : "") + (repSel.value ? (repSel.value === "M" ? " · Monthly" : " · Yearly") : ""));
+    what.value = ""; amount.value = ""; sugg.hidden = true; repSel.value = ""; setKind("expense"); what.focus();
+  });
+  what.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (sugg.hidden || hi < 0)) {
+      e.preventDefault();
+      if (/\s\d[\d,]*\.?\d*$/.test(what.value) && !amount.value) $("go").click(); else amount.focus();
+    }
+  });
+
+  /* ---------- recurring entries ---------- */
+  function addPeriod(d, rep, startDay) {
+    var p = d.split("-").map(Number), y = p[0], m = p[1] - 1;
+    if (rep === "M") m += 1; else y += 1;
+    var last = new Date(y, m + 1, 0).getDate(); // keep the original day, capped at month end (e.g. 31st -> 30th)
+    var dt = new Date(y, m, Math.min(startDay, last));
+    return iso(dt);
+  }
+  function runRecurring() {
+    if (!S.rec || !S.rec.length) return 0;
+    var t = today(), added = 0;
+    S.rec.forEach(function (r) {
+      var day = +r.start.slice(8), next = addPeriod(r.last, r.rep, day), guard = 0;
+      while (next <= t && guard++ < 500) {
+        S.entries.push({ id: uid(), d: next, item: r.item, cat: r.cat, k: r.k, t: r.t, a: r.a, rec: r.id });
+        r.last = next; added++;
+        next = addPeriod(r.last, r.rep, day);
+      }
+    });
+    if (added) save();
+    return added;
+  }
+  function renderRec() {
+    var list = S.rec || [];
+    $("recList").innerHTML = list.map(function (r) {
+      return "<li><div class='l'><div>" + esc(r.item) + " · " + money(r.a) + "</div><small>" + (r.rep === "M" ? "Monthly" : "Yearly") + " from " + niceDate(r.start) + " · " + esc(r.cat) + "</small></div><button class='ghost' style='width:auto;margin:0;padding:8px 12px' data-stop='" + r.id + "'>Stop</button></li>";
+    }).join("");
+    $("recNone").hidden = list.length > 0;
+    [].forEach.call($("recList").querySelectorAll("[data-stop]"), function (b) {
+      b.addEventListener("click", function () {
+        if (!confirm("Stop repeating this? Past entries stay.")) return;
+        S.rec = S.rec.filter(function (r) { return r.id !== b.dataset.stop; }); save(); renderRec();
+      });
+    });
+  }
+  var ft;
+  function flash(msg, warn) {
+    var f = $("flash"); f.textContent = msg; f.style.color = warn ? "var(--bad)" : ""; f.style.opacity = 1;
+    clearTimeout(ft); ft = setTimeout(function () { f.style.opacity = 0; }, 3500);
+  }
+
+  /* ---------- navigation ---------- */
+  [].forEach.call(document.querySelectorAll(".bottom button"), function (b) {
+    b.addEventListener("click", function () { go(b.dataset.v); });
+  });
+  function go(v) {
+    [].forEach.call(document.querySelectorAll(".bottom button"), function (b) { b.classList.toggle("on", b.dataset.v === v); });
+    [].forEach.call(document.querySelectorAll(".view"), function (s) { s.classList.toggle("active", s.id === "view-" + v); });
+    if (v === "sum") renderReport();
+    if (v === "add") { $("cur").textContent = curSymbol(); }
+    if (v === "set") renderRec();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- report ---------- */
+  var P = { p: "month", day: today(), month: today().slice(0, 7), year: new Date().getFullYear(), mid: 5, long: 10 };
+  [].forEach.call(document.querySelectorAll("#sumTabs button"), function (b) {
+    b.addEventListener("click", function () {
+      P.p = b.dataset.p;
+      [].forEach.call(document.querySelectorAll("#sumTabs button"), function (x) { x.classList.toggle("on", x === b); });
+      renderReport();
+    });
+  });
+  function range() {
+    var y = new Date().getFullYear();
+    if (P.p === "day") return [P.day, P.day];
+    if (P.p === "month") return [P.month + "-01", P.month + "-31"];
+    if (P.p === "year") return [P.year + "-01-01", P.year + "-12-31"];
+    var n = P.p === "mid" ? P.mid : P.long;
+    return [(y - n + 1) + "-01-01", y + "-12-31"];
+  }
+  function label() {
+    var y = new Date().getFullYear();
+    if (P.p === "day") return niceDate(P.day);
+    if (P.p === "month") { var p = P.month.split("-"); return MONTHS[+p[1] - 1] + " " + p[0]; }
+    if (P.p === "year") return String(P.year);
+    var n = P.p === "mid" ? P.mid : P.long;
+    return (P.p === "mid" ? "Mid term" : "Long term") + ", " + n + " years (" + (y - n + 1) + "–" + y + ")";
+  }
+  function inRange() { var r = range(); return S.entries.filter(function (e) { return e.d >= r[0] && e.d <= r[1]; }); }
+  function totals(list) {
+    var t = { earn: 0, ess: 0, opt: 0, inv: 0 };
+    list.forEach(function (e) {
+      if (e.k === "earning") t.earn += e.a; else if (e.k === "investment") t.inv += e.a;
+      else if (e.t === "O") t.opt += e.a; else t.ess += e.a;
+    });
+    t.spend = t.ess + t.opt; t.left = t.earn - t.spend - t.inv;
+    return t;
+  }
+  function renderPick() {
+    var el = $("sumPick"), h = "";
+    if (P.p === "day") h = '<button data-s="-1">‹</button><input type="date" id="pv" value="' + P.day + '"><button data-s="1">›</button>';
+    else if (P.p === "month") h = '<button data-s="-1">‹</button><input type="month" id="pv" value="' + P.month + '"><button data-s="1">›</button>';
+    else if (P.p === "year") h = '<button data-s="-1">‹</button><b style="min-width:70px;text-align:center">' + P.year + '</b><button data-s="1">›</button>';
+    else {
+      var opts = P.p === "mid" ? [3, 4, 5] : [5, 6, 7, 8, 9, 10], cur = P.p === "mid" ? P.mid : P.long;
+      h = "<span class='muted'>Last</span><select id='pv'>" + opts.map(function (o) { return "<option" + (o === cur ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select><span class='muted'>years</span>";
+    }
+    el.innerHTML = h;
+    var pv = $("pv");
+    if (pv) pv.addEventListener("change", function () {
+      if (P.p === "day" && pv.value) P.day = pv.value;
+      else if (P.p === "month" && pv.value) P.month = pv.value;
+      else if (P.p === "mid") P.mid = +pv.value; else if (P.p === "long") P.long = +pv.value;
+      renderReport();
+    });
+    [].forEach.call(el.querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function () { step(+b.dataset.s); });
+    });
+  }
+  function step(s) {
+    if (P.p === "day") { var d = new Date(P.day + "T12:00:00"); d.setDate(d.getDate() + s); P.day = iso(d); }
+    else if (P.p === "month") { var p = P.month.split("-"), m = new Date(+p[0], +p[1] - 1 + s, 1); P.month = m.getFullYear() + "-" + pad(m.getMonth() + 1); }
+    else if (P.p === "year") P.year += s;
+    renderReport();
+  }
+  function renderReport() {
+    renderPick();
+    var list = inRange(), t = totals(list);
+    $("stats").innerHTML =
+      stat("Earnings", t.earn, "inc") + stat("Spent", t.spend) +
+      stat("Essential", t.ess, "tagE") + stat("Optional", t.opt, "tagO") +
+      stat("Investment", t.inv) +
+      stat("Surplus / Deficit", t.left, t.left >= 0 ? "pos" : "neg");
+    // by category
+    var by = {};
+    list.forEach(function (e) { var k = e.k === "expense" ? e.cat : e.cat; by[k] = by[k] || { a: 0, k: e.k }; by[k].a += e.a; });
+    var cats = Object.keys(by).sort(function (a, b) { return order(by[a].k) - order(by[b].k) || by[b].a - by[a].a; });
+    var max = Math.max.apply(null, cats.map(function (c) { return by[c].k === "expense" ? by[c].a : 0; }).concat([1]));
+    var rows = "";
+    // by month / by year for longer periods
+    if (P.p === "year" || P.p === "mid" || P.p === "long") {
+      var groups = {}, keys = [];
+      if (P.p === "year") for (var i = 1; i <= 12; i++) keys.push(P.year + "-" + pad(i));
+      else { var r = range(); for (var y = +r[0].slice(0, 4); y <= +r[1].slice(0, 4); y++) keys.push(String(y)); }
+      keys.forEach(function (k) { groups[k] = []; });
+      list.forEach(function (e) { var k = P.p === "year" ? e.d.slice(0, 7) : e.d.slice(0, 4); if (groups[k]) groups[k].push(e); });
+      rows += keys.map(function (k) {
+        var g = totals(groups[k]);
+        var name = P.p === "year" ? MONTHS[+k.slice(5) - 1] : k;
+        return "<li><div class='l'><div>" + name + "</div><small>Earned " + money(g.earn) + " · Invested " + money(g.inv) + "</small></div><div style='text-align:right'><b>" + money(g.spend) + "</b><br><small class='" + (g.left >= 0 ? "pos" : "neg") + "'>" + money(g.left) + "</small></div></li>";
+      }).join("");
+      $("rowsTitle").textContent = (P.p === "year" ? "By month" : "By year") + " (spent / surplus)";
+    } else $("rowsTitle").textContent = "";
+    $("sumRows").innerHTML = rows;
+    // category list (always)
+    $("entTitle").textContent = cats.length ? "By category" : "";
+    var catHtml = cats.map(function (c) {
+      var b = by[c], cls = b.k === "earning" ? "inc" : "";
+      var bar = b.k === "expense" ? "<div class='bar'><i style='width:" + Math.round(b.a / max * 100) + "%'></i></div>" : "";
+      return "<li data-c='" + esc(c) + "'><div class='l' style='flex:1'><div>" + esc(c) + " <small>" + kindLabel(b.k) + "</small></div>" + bar + "</div><b class='" + cls + "'>" + money(b.a) + "</b></li>";
+    }).join("");
+    // entries for day / month
+    var entHtml = "";
+    if (P.p === "day" || P.p === "month") {
+      var sorted = list.slice().sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+      if (sorted.length) entHtml = "<li class='muted small' style='background:var(--bg)'>Entries · tap to edit</li>" + sorted.map(entryLi).join("");
+    }
+    $("entries").innerHTML = catHtml + entHtml || "";
+    if (!list.length) $("entries").innerHTML = "<li class='muted'>No entries for " + esc(label()) + ".</li>";
+    [].forEach.call($("entries").querySelectorAll("li[data-id]"), function (li) {
+      li.addEventListener("click", function () { editEntry(li.dataset.id); });
+    });
+  }
+  function order(k) { return k === "earning" ? 0 : k === "expense" ? 1 : 2; }
+  function kindLabel(k) { return k === "earning" ? "income" : k === "investment" ? "investment" : ""; }
+  function stat(n, v, cls) { return "<div class='stat'><span>" + n + "</span><b class='" + (cls || "") + "'>" + money(v) + "</b></div>"; }
+  function entryLi(e) {
+    var tag = e.k === "expense" ? (e.t === "O" ? "<span class='tagO'>Optional</span>" : "<span class='tagE'>Essential</span>") : kindLabel(e.k);
+    return "<li data-id='" + e.id + "'><div class='l'><div>" + esc(e.item) + "</div><small>" + niceDate(e.d) + " · " + esc(e.cat) + " · " + tag + "</small></div><b class='" + (e.k === "earning" ? "inc" : "") + "'>" + money(e.a) + "</b></li>";
+  }
+
+  /* ---------- edit sheet ---------- */
+  function openSheet(html) { $("sheetBox").innerHTML = html; $("sheet").hidden = false; }
+  function closeSheet() { $("sheet").hidden = true; }
+  $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet" && S.cur) closeSheet(); });
+  function catChips(sel) {
+    var groups = [["expense", "Spending"], ["earning", "Income"], ["investment", "Investment"]];
+    return groups.map(function (g) {
+      return "<div class='grp'>" + g[1] + "</div><div class='chips'>" + Object.keys(CATS).filter(function (c) { return CATS[c] === g[0]; }).map(function (c) {
+        return "<button type='button' data-cat='" + esc(c) + "'" + (c === sel ? " class='on'" : "") + ">" + esc(c) + "</button>";
+      }).join("") + "</div>";
+    }).join("");
+  }
+  function editEntry(id) {
+    var e = S.entries.filter(function (x) { return x.id === id; })[0]; if (!e) return;
+    var st = { cat: e.cat, t: e.t || "E" };
+    openSheet(
+      "<h3>Edit entry</h3>" +
+      "<div class='row2' style='margin-top:12px'><label class='field'><span>Item</span><input id='eItem' value='" + esc(e.item) + "'></label>" +
+      "<label class='field'><span>Amount</span><input id='eAmt' type='number' inputmode='decimal' step='0.01' value='" + e.a + "'></label></div>" +
+      "<label class='field' style='margin-top:10px'><span>Date</span><input id='eDate' type='date' value='" + e.d + "'></label>" +
+      "<div id='eCats'>" + catChips(st.cat) + "</div>" +
+      "<div id='eTag'><div class='grp'>Type</div><div class='chips'><button type='button' data-t='E'>Essential</button><button type='button' data-t='O'>Optional</button></div></div>" +
+      "<button class='primary' id='eSave' type='button'>Save</button>" +
+      "<div class='row2'><button class='ghost' id='eCancel' type='button'>Cancel</button><button class='danger' id='eDel' type='button' style='margin:8px 0'>Delete</button></div>"
+    );
+    function paint() {
+      [].forEach.call(document.querySelectorAll("#eCats button"), function (b) { b.classList.toggle("on", b.dataset.cat === st.cat); });
+      [].forEach.call(document.querySelectorAll("#eTag button"), function (b) { b.classList.toggle("on", b.dataset.t === st.t); });
+      $("eTag").style.display = CATS[st.cat] === "expense" ? "" : "none";
+    }
+    paint();
+    $("eCats").addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) { st.cat = b.dataset.cat; paint(); } });
+    $("eTag").addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) { st.t = b.dataset.t; paint(); } });
+    $("eCancel").onclick = closeSheet;
+    $("eDel").onclick = function () {
+      if (!confirm("Delete this entry?")) return;
+      S.entries = S.entries.filter(function (x) { return x.id !== id; }); save(); closeSheet(); renderReport();
+    };
+    $("eSave").onclick = function () {
+      var a = parseFloat($("eAmt").value), item = $("eItem").value.trim();
+      if (!(a > 0) || !item) return;
+      var k = CATS[st.cat], t = k === "expense" ? st.t : "";
+      // remember the user's choice for this word if the category or type changed
+      if (st.cat !== e.cat || t !== (e.t || "")) S.learned[norm(item)] = { cat: st.cat, t: t };
+      e.item = cap(norm(item)); e.a = Math.round(a * 100) / 100; e.d = $("eDate").value || e.d; e.cat = st.cat; e.k = k; e.t = t;
+      save(); closeSheet(); renderReport();
+    };
+  }
+
+  /* ---------- CSV, share, settings ---------- */
+  var HEAD = ["Date", "Item", "Type", "Category", "Essential/Optional", "Amount"];
+  function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function toCSV(list) {
+    return [HEAD.join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
+      return [e.d, e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend", e.cat,
+        e.k === "expense" ? (e.t === "O" ? "Optional" : "Essential") : "", e.a].map(csvCell).join(",");
+    })).join("\n");
+  }
+  function download(name, text) {
+    var blob = new Blob(["﻿" + text], { type: "text/csv" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function reportText() {
+    var list = inRange(), t = totals(list), by = {};
+    list.forEach(function (e) { if (e.k === "expense") by[e.cat] = (by[e.cat] || 0) + e.a; });
+    var lines = ["FinTote report: " + label(), "",
+      "Earnings: " + money(t.earn), "Spent: " + money(t.spend), "  Essential: " + money(t.ess), "  Optional: " + money(t.opt),
+      "Investment: " + money(t.inv), "Surplus / Deficit: " + money(t.left), ""];
+    var cats = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
+    if (cats.length) { lines.push("Spending by category:"); cats.forEach(function (c) { lines.push("  " + c + ": " + money(by[c])); }); }
+    return lines.join("\n");
+  }
+  $("shareBtn").addEventListener("click", function () {
+    var text = reportText(), list = inRange();
+    var name = "FinTote-" + label().replace(/[^\w]+/g, "-").replace(/-+$/, "") + ".csv";
+    var file = null;
+    try { file = new File(["﻿" + toCSV(list)], name, { type: "text/csv" }); } catch (e) {}
+    var data = { title: "FinTote report", text: text };
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      data.files = [file];
+      navigator.share(data).catch(function () {});
+    } else if (navigator.share) {
+      navigator.share(data).catch(function () {});
+    } else {
+      window.location.href = "mailto:?subject=" + encodeURIComponent("FinTote report: " + label()) + "&body=" + encodeURIComponent(text);
+    }
+  });
+
+  var curSel = $("curSel");
+  curSel.innerHTML = CURRENCIES.map(function (c) { return "<option value='" + c[0] + "'>" + c[1] + "</option>"; }).join("");
+  curSel.addEventListener("change", function () { S.cur = curSel.value; save(); $("cur").textContent = curSymbol(); });
+  $("exportBtn").addEventListener("click", function () { download("FinTote-all-" + today() + ".csv", toCSV(S.entries)); });
+  $("importFile").addEventListener("change", function () {
+    var f = this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var rows = parseCSV(String(rd.result).replace(/^﻿/, "")), added = [];
+      rows.slice(1).forEach(function (r) {
+        if (r.length < 6 || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) return;
+        var a = parseFloat(r[5]); if (!(a > 0)) return;
+        var cat = CATS[r[3]] ? r[3] : classify(r[1]).cat, k = CATS[cat];
+        added.push({ id: uid(), d: r[0], item: r[1], cat: cat, k: k, t: k === "expense" ? (r[4] === "Optional" ? "O" : "E") : "", a: a });
+      });
+      if (!added.length) { alert("No entries found in that file."); return; }
+      if (!confirm("Replace your current data with " + added.length + " entries from this file?")) return;
+      S.entries = added; save(); alert("Restored " + added.length + " entries.");
+    };
+    rd.readAsText(f); this.value = "";
+  });
+  function parseCSV(s) {
+    var rows = [], row = [], cell = "", q = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && s[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  $("clearBtn").addEventListener("click", function () {
+    if (!confirm("Delete all entries and learned words? This cannot be undone. Export first if you want a backup.")) return;
+    var cur = S.cur; S = { cur: cur, entries: [], learned: {}, use: {}, rec: [] }; save(); renderRec(); alert("All data deleted.");
+  });
+
+  /* ---------- first-time setup: currency ---------- */
+  function setup() {
+    openSheet("<h3>Welcome to FinTote</h3><p class='muted'>Choose your currency. You can change it later in Settings.</p><div class='chips' id='curChips'>" +
+      CURRENCIES.map(function (c) { return "<button type='button' data-c='" + c[0] + "'" + (c[0] === "INR" ? " class='on'" : "") + ">" + c[1] + "</button>"; }).join("") +
+      "</div><button class='primary' id='curOk' type='button'>Start</button>");
+    var chosen = "INR";
+    $("curChips").addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return; chosen = b.dataset.c;
+      [].forEach.call(this.children, function (x) { x.classList.toggle("on", x === b); });
+    });
+    $("curOk").onclick = function () { S.cur = chosen; save(); curSel.value = chosen; $("cur").textContent = curSymbol(); closeSheet(); what.focus(); };
+  }
+
+  /* ---------- start ---------- */
+  runRecurring();
+  if (S.cur) { curSel.value = S.cur; $("cur").textContent = curSymbol(); } else setup();
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  // Keep the default date on today if the app stays open past midnight.
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    if (!dateTouched && dateIn.value !== today()) dateIn.value = today();
+    runRecurring();
+  });
+})();
