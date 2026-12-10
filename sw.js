@@ -1,5 +1,5 @@
 // FinTote offline cache. Bump VERSION when any file changes so phones get the update.
-var VERSION = "fintote-v7";
+var VERSION = "fintote-v8";
 var FILES = ["./", "index.html", "style.css", "app.js", "dict.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/logo.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

@@ -437,7 +437,8 @@
   var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount"];
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
-    return [HEAD.join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
+    var head = HEAD.slice(); head[6] = "Amount (" + (S.cur || "INR") + ")";
+    return [head.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
       return [e.d, e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
         e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a].map(csvCell).join(",");
     })).join("\n");
