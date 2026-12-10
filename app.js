@@ -4,10 +4,10 @@
   var KEY = "fintote.v1";
   var $ = function (id) { return document.getElementById(id); };
   var CURRENCIES = [
-    ["INR", "₹ Indian Rupee"], ["USD", "$ US Dollar"], ["EUR", "€ Euro"], ["GBP", "£ British Pound"],
-    ["AED", "AED UAE Dirham"], ["SGD", "S$ Singapore Dollar"], ["AUD", "A$ Australian Dollar"],
-    ["CAD", "C$ Canadian Dollar"], ["MYR", "RM Malaysian Ringgit"], ["SAR", "SAR Saudi Riyal"],
-    ["JPY", "¥ Japanese Yen"], ["LKR", "Rs Sri Lankan Rupee"], ["NPR", "Rs Nepalese Rupee"], ["BDT", "৳ Bangladeshi Taka"]
+    ["INR", "INR Indian Rupee"], ["USD", "USD US Dollar"], ["EUR", "EUR Euro"], ["GBP", "GBP British Pound"],
+    ["AED", "AED UAE Dirham"], ["SGD", "SGD Singapore Dollar"], ["AUD", "AUD Australian Dollar"],
+    ["CAD", "CAD Canadian Dollar"], ["MYR", "MYR Malaysian Ringgit"], ["SAR", "SAR Saudi Riyal"],
+    ["JPY", "JPY Japanese Yen"], ["LKR", "LKR Sri Lankan Rupee"], ["NPR", "NPR Nepalese Rupee"], ["BDT", "BDT Bangladeshi Taka"]
   ];
   // Words shown first when they match what is typed.
   var PRI = ["food","food order","fuel","fruits","fees","groceries","gas","gift","milk","medicine","movie","rent","recharge",
@@ -91,16 +91,11 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function money(n) {
     var code = S.cur || "INR";
-    try { return new Intl.NumberFormat(code === "INR" ? "en-IN" : undefined, { style: "currency", currency: code, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n); }
+    try { return new Intl.NumberFormat(code === "INR" ? "en-IN" : undefined, { style: "currency", currency: code, currencyDisplay: "code", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n); }
     catch (e) { return code + " " + Math.round(n * 100) / 100; }
   }
-  function curSymbol() {
-    try {
-      var p = new Intl.NumberFormat(S.cur === "INR" ? "en-IN" : undefined, { style: "currency", currency: S.cur || "INR" }).formatToParts(0);
-      for (var i = 0; i < p.length; i++) if (p[i].type === "currency") return p[i].value;
-    } catch (e) {}
-    return S.cur || "";
-  }
+  function curSymbol() { return S.cur || "INR"; }
+
   var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   // dd-mmm-yyyy, e.g. 10-Dec-2026
   function niceDate(d) { var p = d.split("-"); return p[2] + "-" + MONTHS[+p[1] - 1] + "-" + p[0]; }
@@ -453,7 +448,7 @@
     var head = HEAD.slice(); head[6] = "Amount (" + (S.cur || "INR") + ")";
     return [head.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
       return [niceDate(e.d), e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
-        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a, REP[e.rep] || "One-off", curSymbol() + " " + (S.cur || "INR")].map(csvCell).join(",");
+        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a, REP[e.rep] || "One-off", S.cur || "INR"].map(csvCell).join(",");
     })).join("\n");
   }
   function download(name, text) {
