@@ -9,7 +9,7 @@ Created by **Kavitha Rao D B (Mys)**.
 ▶ **Video:** _coming soon (link will be added after recording)_
 
 A simple everyday money tracker for your phone.
-It's small (about 100 KB), works offline, and keeps your data only on your phone.
+It's small (about 150 KB), works offline, and keeps your data only on your phone.
 
 ## How to use it
 
