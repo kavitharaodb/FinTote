@@ -1,5 +1,7 @@
 # FinTote
 
+Created by **Kavitha Rao D B (Mys)**.
+
 A simple everyday money tracker for your phone.
 It's small (about 100 KB), works offline, and keeps your data only on your phone.
 
@@ -61,3 +63,7 @@ There's no build step, server or account. It's plain HTML, CSS and JavaScript.
 | `manifest.webmanifest`, `icons/` | Lets the phone install it as an app |
 
 When you change any file, also change `VERSION` in `sw.js` so that phones pick up the update.
+
+## Licence
+
+Copyright © 2026 Kavitha Rao D B (Mys). Released under the [MIT License](LICENSE). Copies and modified versions must keep this copyright notice and the licence text.

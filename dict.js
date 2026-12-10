@@ -1,3 +1,4 @@
+// FinTote. Copyright (c) 2026 Kavitha Rao D B (Mys). MIT License, see LICENSE.
 // FinTote built-in word list: expense types only (no brands).
 // Structure: Broad > Category > words, with each word's class:
 //   E = Essential, O = Optional, L = Luxury (expenses only).

@@ -1,3 +1,4 @@
+// FinTote. Copyright (c) 2026 Kavitha Rao D B (Mys). MIT License, see LICENSE.
 /* FinTote v1: everything runs on the phone; data is kept in localStorage. */
 (function () {
   "use strict";
