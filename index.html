@@ -20,6 +20,7 @@
   <section id="view-add" class="view active">
     <div class="hero">
       <div class="brand"><img src="icons/logo.png" alt="" width="40" height="40"><span>FinTote</span></div>
+      <button type="button" id="bkBanner" class="banner" hidden></button>
       <form id="box" autocomplete="off">
         <label class="box"><span class="lbl">Date</span><input id="date" type="date" aria-label="Date"></label>
         <label class="box"><span class="lbl">Item</span><input id="what" type="text" placeholder="e.g. food" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Item"></label>
@@ -66,9 +67,17 @@
       <p class="muted small" id="recNone">None. Choose Monthly or Yearly under the boxes when you add an entry.</p>
     </div>
     <div class="card">
-      <button class="ghost" id="exportBtn" type="button">Export all data (CSV)</button>
-      <label class="ghost filebtn">Restore from CSV<input id="importFile" type="file" accept=".csv,text/csv" hidden></label>
-      <p class="muted small">Your data stays only on this phone. Export now and then to keep a backup.</p>
+      <div class="field"><span>Backup</span></div>
+      <p class="small">Your data is saved <b>only on this phone</b>. If you clear browser data, uninstall the app or lose your phone, it is gone. Back up once a week and keep the file safe (Google Drive, email to yourself, etc.).</p>
+      <p class="small muted" id="bkLast"></p>
+      <button class="primary" id="backupBtn" type="button">Back up now</button>
+      <label class="ghost filebtn">Restore from backup<input id="importFile" type="file" accept=".csv,text/csv" hidden></label>
+    </div>
+    <div class="card">
+      <div class="field"><span>PIN lock</span></div>
+      <p class="small muted" id="pinState"></p>
+      <button class="ghost" id="pinBtn" type="button"></button>
+      <button class="ghost" id="pinOff" type="button" hidden>Remove PIN</button>
     </div>
     <div class="card">
       <button class="danger" id="clearBtn" type="button">Delete all data</button>
@@ -83,6 +92,13 @@
   <button data-v="set">Settings</button>
 </nav>
 
+<div id="lock" class="lock" hidden>
+  <img src="icons/logo.png" alt="" width="64" height="64">
+  <h2>Enter PIN</h2>
+  <input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN">
+  <p id="pinMsg" class="small"></p>
+  <button type="button" id="forgot" class="link">Forgot PIN?</button>
+</div>
 <div id="sheet" class="sheet" hidden><div class="sheet-box" id="sheetBox"></div></div>
 
 <script src="dict.js"></script>

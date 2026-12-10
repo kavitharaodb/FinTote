@@ -17,7 +17,11 @@ The app sorts each entry into a category by itself, such as Household, Commute, 
 
 **Report** shows totals for a Day, Month or Year, Mid term (3 to 5 years) or Long term (5 to 10 years). It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
 
-**Settings** has the currency, your repeating entries, export and restore of all data as CSV, and a button to delete all data.
+**Settings** has the currency, your repeating entries, **Back up now** and **Restore from backup**, the **PIN lock**, and a button to delete all data.
+
+**PIN lock:** set a 4-digit PIN on first launch or later in Settings. The app asks for it when it opens, and again after a minute in the background. A forgotten PIN can't be recovered. The only option is to delete the data on that phone and restore from a backup.
+
+**Backup:** data lives only on the phone. The main screen shows a reminder when there's no backup or the last one is 7 or more days old. **Back up now** creates a CSV file. On phones it opens the share menu, so you can save it to Google Drive or email it to yourself.
 
 ## Install on your phone
 
@@ -28,7 +32,7 @@ Open the app link in your phone's browser: `https://<github-username>.github.io/
 
 FinTote then opens from your home screen like any other app, and it works without internet.
 
-> Your data stays in this browser on this phone. Use **Settings → Export** now and then to keep a backup. If you change phones, export on the old one and use **Restore from CSV** on the new one.
+> Your data stays in this browser on this phone. Back up weekly. If you change phones, back up on the old one and use **Restore from backup** on the new one.
 
 ## Run your own copy
 

@@ -87,3 +87,18 @@ button,input,select{font:inherit;color:inherit}
 .chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .grp{font-size:12px;color:var(--muted);margin-top:10px;text-transform:uppercase;letter-spacing:.5px}
 .row2{display:flex;gap:8px}.row2>*{flex:1}
+
+/* backup banner */
+.banner{border:1px solid #ecd9b8;background:#fbf4e8;color:#7d6234;border-radius:12px;padding:10px 12px;font-size:14px;text-align:left;cursor:pointer}
+.banner b{text-decoration:underline}
+/* PIN lock */
+.lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px}
+.lock[hidden]{display:none}
+.lock img{border-radius:16px}
+.lock h2{margin:6px 0 0;font-size:20px;color:var(--ink)}
+.pin,.lock input{width:180px;text-align:center;font-size:30px;letter-spacing:14px;padding:10px;border:2px solid var(--line);border-radius:14px;background:#fff;outline:0}
+.pin:focus,.lock input:focus{border-color:var(--acc)}
+#pinMsg{min-height:20px;color:var(--bad);margin:0}
+.link{border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}

@@ -183,6 +183,7 @@
     var key = norm(text); S.use[key] = (S.use[key] || 0) + 1;
     save();
     flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? " · " + TAGS[c.t] : "") + (repSel.value ? (repSel.value === "M" ? " · Monthly" : " · Yearly") : ""));
+    renderBackup();
     what.value = ""; amount.value = ""; sugg.hidden = true; repSel.value = ""; setKind("expense"); tagTouched = false; autoTag(); what.focus();
   });
   what.addEventListener("keydown", function (e) {
@@ -242,7 +243,8 @@
     [].forEach.call(document.querySelectorAll(".view"), function (s) { s.classList.toggle("active", s.id === "view-" + v); });
     if (v === "sum") renderReport();
     if (v === "add") { $("cur").textContent = curSymbol(); }
-    if (v === "set") renderRec();
+    if (v === "set") { renderRec(); renderBackup(); renderPinState(); }
+    if (v === "add") renderBackup();
     window.scrollTo(0, 0);
   }
 
@@ -457,7 +459,29 @@
   var curSel = $("curSel");
   curSel.innerHTML = CURRENCIES.map(function (c) { return "<option value='" + c[0] + "'>" + c[1] + "</option>"; }).join("");
   curSel.addEventListener("change", function () { S.cur = curSel.value; save(); $("cur").textContent = curSymbol(); });
-  $("exportBtn").addEventListener("click", function () { download("FinTote-all-" + today() + ".csv", toCSV(S.entries)); });
+  /* ---------- backup ---------- */
+  function daysSince(d) { return Math.floor((new Date(today() + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5); }
+  function markBackup() { S.lastBackup = today(); save(); renderBackup(); flash("Backup saved"); }
+  function backup() {
+    if (!S.entries.length) { alert("Nothing to back up yet."); return; }
+    var name = "FinTote-backup-" + today() + ".csv", text = toCSV(S.entries), file = null;
+    try { file = new File(["\ufeff" + text], name, { type: "text/csv" }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      // phones: share sheet, so the file can go to Drive, email or WhatsApp
+      navigator.share({ files: [file], title: "FinTote backup" }).then(markBackup).catch(function (e) {
+        if (e && e.name !== "AbortError") { download(name, text); markBackup(); }
+      });
+    } else { download(name, text); markBackup(); }
+  }
+  function renderBackup() {
+    var b = $("bkBanner"), last = S.lastBackup, n = S.entries.length;
+    var due = n > 0 && (!last || daysSince(last) >= 7);
+    b.hidden = !due;
+    if (due) b.innerHTML = (last ? "Last backup " + daysSince(last) + " days ago." : "Your entries are not backed up yet.") + " <b>Back up now</b>";
+    $("bkLast").textContent = last ? "Last backup: " + niceDate(last) + (daysSince(last) ? " (" + daysSince(last) + " days ago)" : " (today)") : "Not backed up yet.";
+  }
+  $("bkBanner").addEventListener("click", backup);
+  $("backupBtn").addEventListener("click", backup);
   $("importFile").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;
     var rd = new FileReader();
@@ -471,7 +495,7 @@
       });
       if (!added.length) { alert("No entries found in that file."); return; }
       if (!confirm("Replace your current data with " + added.length + " entries from this file?")) return;
-      S.entries = added; save(); alert("Restored " + added.length + " entries.");
+      S.entries = added; save(); renderBackup(); alert("Restored " + added.length + " entries.");
     };
     rd.readAsText(f); this.value = "";
   });
@@ -490,7 +514,7 @@
   }
   $("clearBtn").addEventListener("click", function () {
     if (!confirm("Delete all entries and learned words? This cannot be undone. Export first if you want a backup.")) return;
-    var cur = S.cur; S = { cur: cur, entries: [], learned: {}, use: {}, rec: [] }; save(); renderRec(); alert("All data deleted.");
+    var cur = S.cur, pin = S.pin; S = { cur: cur, pin: pin, entries: [], learned: {}, use: {}, rec: [] }; save(); renderRec(); renderBackup(); alert("All data deleted.");
   });
 
   /* ---------- first-time setup: currency ---------- */
@@ -503,16 +527,86 @@
       var b = e.target.closest("button"); if (!b) return; chosen = b.dataset.c;
       [].forEach.call(this.children, function (x) { x.classList.toggle("on", x === b); });
     });
-    $("curOk").onclick = function () { S.cur = chosen; save(); curSel.value = chosen; $("cur").textContent = curSymbol(); closeSheet(); what.focus(); };
+    $("curOk").onclick = function () {
+      S.cur = chosen; save(); curSel.value = chosen; $("cur").textContent = curSymbol();
+      pinSetup(true);
+    };
   }
+
+  /* ---------- PIN lock ---------- */
+  // The PIN keeps others out of the app on this phone. It is stored only as a salted hash.
+  function hashPin(pin, salt) {
+    var str = salt + ":" + pin;
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+      });
+    }
+    var h = 2166136261; // fallback where crypto.subtle is unavailable
+    for (var i = 0; i < 2000; i++) for (var j = 0; j < str.length; j++) { h ^= str.charCodeAt(j) + i; h = Math.imul(h, 16777619) >>> 0; }
+    return Promise.resolve("f" + h.toString(16));
+  }
+  function pinSetup(first) {
+    openSheet("<h3>" + (first ? "Set a PIN" : (S.pin ? "Change PIN" : "Set a PIN")) + "</h3><p class='muted small'>4 digits. You will need it each time you open FinTote.</p>" +
+      "<div style='display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0'>" +
+      "<input id='p1' class='pin' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' placeholder='····' aria-label='New PIN'>" +
+      "<input id='p2' class='pin' type='password' inputmode='numeric' pattern='[0-9]*' maxlength='4' placeholder='····' aria-label='Repeat PIN'>" +
+      "<p id='pErr' class='small' style='color:var(--bad);min-height:18px;margin:0'></p></div>" +
+      "<button class='primary' id='pOk' type='button'>Save PIN</button>" +
+      "<button class='ghost' id='pSkip' type='button'>" + (first ? "Skip for now" : "Cancel") + "</button>");
+    var p1 = $("p1"), p2 = $("p2");
+    p1.focus();
+    p1.addEventListener("input", function () { p1.value = p1.value.replace(/\D/g, ""); if (p1.value.length === 4) p2.focus(); });
+    p2.addEventListener("input", function () { p2.value = p2.value.replace(/\D/g, ""); });
+    $("pSkip").onclick = function () { closeSheet(); renderPinState(); what.focus(); };
+    $("pOk").onclick = function () {
+      if (!/^\d{4}$/.test(p1.value)) { $("pErr").textContent = "Enter 4 digits."; return; }
+      if (p1.value !== p2.value) { $("pErr").textContent = "The two PINs do not match."; p2.value = ""; p2.focus(); return; }
+      var salt = Math.random().toString(36).slice(2, 12);
+      hashPin(p1.value, salt).then(function (h) { S.pin = { salt: salt, h: h }; save(); closeSheet(); renderPinState(); flash("PIN set"); });
+    };
+  }
+  function renderPinState() {
+    $("pinState").textContent = S.pin ? "PIN is on. The app asks for it when opened." : "No PIN. Anyone with your unlocked phone can open the app.";
+    $("pinBtn").textContent = S.pin ? "Change PIN" : "Set a PIN";
+    $("pinOff").hidden = !S.pin;
+  }
+  $("pinBtn").addEventListener("click", function () { pinSetup(false); });
+  $("pinOff").addEventListener("click", function () {
+    if (!confirm("Remove the PIN? Anyone with your phone could then open FinTote.")) return;
+    delete S.pin; save(); renderPinState();
+  });
+  var locked = false;
+  function lock() {
+    if (!S.pin) return;
+    locked = true; $("lock").hidden = false; $("pinMsg").textContent = "";
+    var i = $("pinIn"); i.value = ""; setTimeout(function () { i.focus(); }, 50);
+  }
+  $("pinIn").addEventListener("input", function () {
+    var i = this; i.value = i.value.replace(/\D/g, "");
+    if (i.value.length < 4) return;
+    hashPin(i.value, S.pin.salt).then(function (h) {
+      if (h === S.pin.h) { locked = false; $("lock").hidden = true; i.value = ""; what.focus(); }
+      else { $("pinMsg").textContent = "Wrong PIN. Try again."; i.value = ""; i.classList.remove("shake"); void i.offsetWidth; i.classList.add("shake"); }
+    });
+  });
+  $("forgot").addEventListener("click", function () {
+    if (!confirm("A forgotten PIN cannot be recovered. You can delete all FinTote data on this phone and start again, then restore from a backup file if you have one. Delete everything?")) return;
+    localStorage.removeItem(KEY); location.reload();
+  });
 
   /* ---------- start ---------- */
   runRecurring();
   if (S.cur) { curSel.value = S.cur; $("cur").textContent = curSymbol(); } else setup();
+  renderPinState(); renderBackup(); lock();
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
   // Keep the default date on today if the app stays open past midnight.
+  // Lock again when the app has been in the background for more than a minute.
+  var hiddenAt = 0;
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) return;
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (S.pin && !locked && hiddenAt && Date.now() - hiddenAt > 60000) lock();
+    renderBackup();
     if (!dateTouched && dateIn.value !== today()) dateIn.value = today();
     runRecurring();
   });
