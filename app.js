@@ -466,20 +466,25 @@
     }
     return lines.join("\n");
   }
+  // Phones: share menu (Gmail, WhatsApp, Drive...) with the summary and a CSV file.
+  // Laptops: the system share panel is limited, so save the CSV and open a pre-filled email instead.
+  var isPhone = window.matchMedia && matchMedia("(pointer: coarse)").matches;
   $("shareBtn").addEventListener("click", function () {
     var text = reportText(), list = inRange();
     var name = "FinTote-" + label().replace(/[^\w]+/g, "-").replace(/-+$/, "") + ".csv";
     var file = null;
-    try { file = new File(["﻿" + toCSV(list)], name, { type: "text/csv" }); } catch (e) {}
-    var data = { title: "FinTote report", text: text };
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      data.files = [file];
-      navigator.share(data).catch(function () {});
-    } else if (navigator.share) {
-      navigator.share(data).catch(function () {});
-    } else {
-      window.location.href = "mailto:?subject=" + encodeURIComponent("FinTote report: " + label()) + "&body=" + encodeURIComponent(text);
+    try { file = new File(["\ufeff" + toCSV(list)], name, { type: "text/csv" }); } catch (e) {}
+    if (isPhone && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ title: "FinTote report", text: text, files: [file] }).catch(function () {});
+      return;
     }
+    if (isPhone && navigator.share) { navigator.share({ title: "FinTote report", text: text }).catch(function () {}); return; }
+    download(name, toCSV(list));
+    $("shareMsg").textContent = "Saved " + name + " to Downloads. Attach it to the email that opens.";
+    setTimeout(function () {
+      window.location.href = "mailto:?subject=" + encodeURIComponent("FinTote report: " + label()) +
+        "&body=" + encodeURIComponent(text + "\n\n(Attach " + name + " from your Downloads folder for all entries.)");
+    }, 400);
   });
 
   var curSel = $("curSel");
