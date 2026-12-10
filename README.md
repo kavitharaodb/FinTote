@@ -2,6 +2,12 @@
 
 Created by **Kavitha Rao D B (Mys)**.
 
+**Try it:** https://kavitharaodb.github.io/FinTote/
+
+## Demo video
+
+▶ **Video:** _coming soon (link will be added after recording)_
+
 A simple everyday money tracker for your phone.
 It's small (about 100 KB), works offline, and keeps your data only on your phone.
 
