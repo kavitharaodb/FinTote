@@ -1,6 +1,6 @@
 // FinTote. Copyright (c) 2026 Kavitha Rao D B (Mys). MIT License, see LICENSE.
 // FinTote offline cache. Bump VERSION when any file changes so phones get the update.
-var VERSION = "fintote-v16";
+var VERSION = "fintote-v18";
 var FILES = ["./", "index.html", "style.css", "app.js", "dict.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/logo.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

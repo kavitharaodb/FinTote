@@ -114,8 +114,11 @@
   var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date"), repSel = $("rep");
   var dateTouched = false, K = "expense";
   dateIn.value = today();
-  function showDate() { $("dateTxt").textContent = niceDate(dateIn.value) + (dateIn.value === today() ? "  (today)" : ""); }
+  function showDate() { $("dateTxt").innerHTML = niceDate(dateIn.value) + (dateIn.value === today() ? "<small>today</small>" : ""); }
   showDate();
+  // Laptops: clicking the box should open the calendar (the real date field is invisible on top)
+  function openPicker(inp) { if (inp.showPicker) { try { inp.showPicker(); } catch (e) {} } }
+  dateIn.addEventListener("click", function () { openPicker(dateIn); });
   dateIn.addEventListener("change", function () { if (!dateIn.value) dateIn.value = today(); dateTouched = dateIn.value !== today(); showDate(); });
   function setKind(k) {
     K = k;
@@ -307,6 +310,7 @@
     }
     el.innerHTML = h;
     var pv = $("pv");
+    if (pv && pv.type === "date") pv.addEventListener("click", function () { openPicker(pv); });
     if (pv) pv.addEventListener("change", function () {
       if (P.p === "day" && pv.value) P.day = pv.value;
       else if (P.p === "month" && pv.value) P.month = pv.value;

@@ -120,3 +120,19 @@ button,input,select{font:inherit;color:inherit}
 
 .credit img{border-radius:10px;margin-bottom:6px}
 .credit div{margin:2px 0}
+
+/* compact layout so Save fits on short phones without scrolling */
+.hero{gap:9px;padding-top:0}
+#box{gap:9px}
+.brand{font-size:20px;margin-bottom:2px}
+.brand img{width:34px;height:34px}
+.box{padding:0 12px}
+.box input,.box select{padding:8px 0;font-size:18px}
+.datetxt{padding:10px 0;font-size:17px;white-space:nowrap}
+.datetxt small{color:var(--muted);font-size:13px;margin-left:6px}
+.lbl{width:84px;font-size:12px}
+.seg button{padding:9px}
+#box .primary{padding:13px}
+.banner{padding:8px 12px;font-size:13px}
+main{padding-top:10px}
+.cur{font-size:18px}
