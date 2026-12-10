@@ -102,14 +102,25 @@
     return S.cur || "";
   }
   var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  function niceDate(d) { var p = d.split("-"); return +p[2] + " " + MONTHS[+p[1] - 1] + " " + p[0]; }
+  // dd-mmm-yyyy, e.g. 10-Dec-2026
+  function niceDate(d) { var p = d.split("-"); return p[2] + "-" + MONTHS[+p[1] - 1] + "-" + p[0]; }
+  function parseDate(s) { // accepts 2026-12-10 or 10-Dec-2026
+    s = String(s).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var m = s.match(/^(\d{1,2})[-\s\/]([A-Za-z]{3})[A-Za-z]*[-\s\/](\d{4})$/);
+    if (!m) return null;
+    var mi = MONTHS.map(function (x) { return x.toLowerCase(); }).indexOf(m[2].toLowerCase());
+    return mi < 0 ? null : m[3] + "-" + pad(mi + 1) + "-" + pad(+m[1]);
+  }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   /* ---------- add screen ---------- */
   var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date"), repSel = $("rep");
   var dateTouched = false, K = "expense";
   dateIn.value = today();
-  dateIn.addEventListener("change", function () { if (!dateIn.value) dateIn.value = today(); dateTouched = dateIn.value !== today(); });
+  function showDate() { $("dateTxt").textContent = niceDate(dateIn.value) + (dateIn.value === today() ? "  (today)" : ""); }
+  showDate();
+  dateIn.addEventListener("change", function () { if (!dateIn.value) dateIn.value = today(); dateTouched = dateIn.value !== today(); showDate(); });
   function setKind(k) {
     K = k;
     [].forEach.call($("kind").children, function (b) { b.classList.toggle("on", b.dataset.k === k); });
@@ -180,10 +191,11 @@
       c = { cat: c.cat, k: c.k, t: T };
     }
     var e2 = { id: uid(), d: dateIn.value || today(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.t, a: Math.round(n * 100) / 100 };
+    if (repSel.value) { e2.rep = repSel.value; e2.rec = uid(); }
     S.entries.push(e2);
     if (repSel.value) {
       S.rec = S.rec || [];
-      S.rec.push({ id: uid(), item: e2.item, cat: e2.cat, k: e2.k, t: e2.t, a: e2.a, start: e2.d, rep: repSel.value, last: e2.d });
+      S.rec.push({ id: e2.rec, item: e2.item, cat: e2.cat, k: e2.k, t: e2.t, a: e2.a, start: e2.d, rep: repSel.value, last: e2.d });
     }
     var key = norm(text); S.use[key] = (S.use[key] || 0) + 1;
     save();
@@ -212,7 +224,7 @@
     S.rec.forEach(function (r) {
       var day = +r.start.slice(8), next = addPeriod(r.last, r.rep, day), guard = 0;
       while (next <= t && guard++ < 500) {
-        S.entries.push({ id: uid(), d: next, item: r.item, cat: r.cat, k: r.k, t: r.t, a: r.a, rec: r.id });
+        S.entries.push({ id: uid(), d: next, item: r.item, cat: r.cat, k: r.k, t: r.t, a: r.a, rec: r.id, rep: r.rep });
         r.last = next; added++;
         next = addPeriod(r.last, r.rep, day);
       }
@@ -290,7 +302,7 @@
   }
   function renderPick() {
     var el = $("sumPick"), h = "";
-    if (P.p === "day") h = '<button data-s="-1">‹</button><input type="date" id="pv" value="' + P.day + '"><button data-s="1">›</button>';
+    if (P.p === "day") h = '<button data-s="-1">‹</button><label class="dpick">' + niceDate(P.day) + '<input type="date" id="pv" value="' + P.day + '"></label><button data-s="1">›</button>';
     else if (P.p === "month") h = '<button data-s="-1">‹</button><input type="month" id="pv" value="' + P.month + '"><button data-s="1">›</button>';
     else if (P.p === "year") h = '<button data-s="-1">‹</button><b style="min-width:70px;text-align:center">' + P.year + '</b><button data-s="1">›</button>';
     else {
@@ -382,7 +394,7 @@
   function entryLi(e) {
     var tg = e.t || "E";
     var tag = e.k === "expense" ? "<span class='tag" + tg + "'>" + TAGS[tg] + "</span>" : kindLabel(e.k);
-    return "<li data-id='" + e.id + "'><div class='l'><div>" + esc(e.item) + "</div><small>" + niceDate(e.d) + " · " + esc(e.cat) + " · " + tag + "</small></div><b class='" + (e.k === "earning" ? "inc" : "") + "'>" + money(e.a) + "</b></li>";
+    return "<li data-id='" + e.id + "'><div class='l'><div>" + esc(e.item) + "</div><small>" + niceDate(e.d) + " · " + esc(e.cat) + " · " + tag + (e.rep ? " · " + REP[e.rep] : "") + "</small></div><b class='" + (e.k === "earning" ? "inc" : "") + "'>" + money(e.a) + "</b></li>";
   }
 
   /* ---------- edit sheet ---------- */
@@ -434,13 +446,14 @@
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount"];
+  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Amount", "Recurrence"];
+  var REP = { M: "Monthly", Y: "Yearly" };
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV(list) {
     var head = HEAD.slice(); head[6] = "Amount (" + (S.cur || "INR") + ")";
     return [head.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
-      return [e.d, e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
-        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a].map(csvCell).join(",");
+      return [niceDate(e.d), e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
+        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, e.a, REP[e.rep] || "One-off"].map(csvCell).join(",");
     })).join("\n");
   }
   function download(name, text) {
@@ -521,11 +534,13 @@
       var rows = parseCSV(String(rd.result).replace(/^﻿/, "")), added = [];
       var newFmt = rows[0] && rows[0].some(function (h) { return /broad/i.test(h); }); // older backups had no Broad column
       rows.slice(1).forEach(function (r) {
-        if (r.length < 6 || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) return;
+        var d = parseDate(r[0]); if (r.length < 6 || !d) return;
         var a = parseFloat(newFmt ? r[6] : r[5]); if (!(a > 0)) return;
         var catIn = newFmt ? r[5] : r[3], cls = newFmt ? r[3] : r[4];
         var cat = CATS[catIn] ? catIn : classify(r[1]).cat, k = CATS[cat].k;
-        added.push({ id: uid(), d: r[0], item: r[1], cat: cat, k: k, t: k === "expense" ? (cls === "Optional" ? "O" : cls === "Luxury" ? "L" : "E") : "", a: a });
+        var ne = { id: uid(), d: d, item: r[1], cat: cat, k: k, t: k === "expense" ? (cls === "Optional" ? "O" : cls === "Luxury" ? "L" : "E") : "", a: a };
+        if (newFmt && r[7] === "Monthly") ne.rep = "M"; else if (newFmt && r[7] === "Yearly") ne.rep = "Y";
+        added.push(ne);
       });
       if (!added.length) { alert("No entries found in that file."); return; }
       if (!confirm("Replace your current data with " + added.length + " entries from this file?")) return;
@@ -653,7 +668,7 @@
     if (document.hidden) { hiddenAt = Date.now(); return; }
     if (S.pin && !locked && hiddenAt && Date.now() - hiddenAt > 60000) lock();
     renderBackup();
-    if (!dateTouched && dateIn.value !== today()) dateIn.value = today();
+    if (!dateTouched && dateIn.value !== today()) { dateIn.value = today(); showDate(); }
     runRecurring();
   });
 })();
