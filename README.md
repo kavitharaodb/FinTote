@@ -15,7 +15,7 @@ It's small (about 100 KB), works offline, and keeps your data only on your phone
 
 The app sorts each entry into a category by itself, such as Household, Commute, Personal, Utilities or Medical. It also marks each expense as **Essential**, **Optional** or **Luxury**. If a category is wrong, open **Report**, tap the entry and change it. The app remembers the change for that word.
 
-**Report** shows totals for a Day, Month or Year, Mid term (3 to 5 years) or Long term (5 to 10 years). It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
+**Report** has Daily, Monthly, Yearly, Mid Term (3 to 5 years) and Long Term (5 to 10 years) views. It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
 
 **Settings** has the currency, your repeating entries, **Back up now** and **Restore from backup**, the **PIN lock**, and a button to delete all data.
 

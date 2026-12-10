@@ -50,7 +50,7 @@ button,input,select{font:inherit;color:inherit}
 
 /* report */
 .tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px}
-.tabs button{flex:1;border:0;background:transparent;padding:9px 0;border-radius:9px;font-size:14px;color:var(--muted)}
+.tabs button{flex:1;min-width:0;border:0;background:transparent;padding:8px 2px;border-radius:9px;font-size:13px;line-height:1.2;color:var(--muted)}
 .tabs button.on{background:var(--acc);color:#fff}
 .pick{display:flex;gap:8px;align-items:center;justify-content:center;margin:12px 0}
 .pick input,.pick select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}

@@ -271,7 +271,7 @@
     if (P.p === "month") { var p = P.month.split("-"); return MONTHS[+p[1] - 1] + " " + p[0]; }
     if (P.p === "year") return String(P.year);
     var n = P.p === "mid" ? P.mid : P.long;
-    return (P.p === "mid" ? "Mid term" : "Long term") + ", " + n + " years (" + (y - n + 1) + "–" + y + ")";
+    return (P.p === "mid" ? "Mid Term" : "Long Term") + ", " + n + " years (" + (y - n + 1) + "–" + y + ")";
   }
   function inRange() { var r = range(); return S.entries.filter(function (e) { return e.d >= r[0] && e.d <= r[1]; }); }
   function totals(list) {
