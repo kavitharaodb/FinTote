@@ -26,7 +26,7 @@ For example, "food order" becomes Optional › Household › Food › Food order
 
 **Report** has Daily, Monthly, Yearly, Mid Term (3 to 5 years) and Long Term (5 to 10 years) views. It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
 
-**Settings** has the currency, your repeating entries, **Back up now** and **Restore from backup**, the **PIN lock**, and a button to delete all data.
+**Settings** has the currency, your repeating entries, **Back up now**, **Download backup file** and **Restore from backup**, the **PIN lock**, and a button to delete all data.
 
 **PIN lock:** set a 4-digit PIN on first launch or later in Settings. The app asks for it when it opens, and again after a minute in the background. A forgotten PIN can't be recovered. The only option is to delete the data on that phone and restore from a backup.
 

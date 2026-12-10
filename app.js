@@ -502,11 +502,16 @@
   /* ---------- backup ---------- */
   function daysSince(d) { return Math.floor((new Date(today() + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5); }
   function markBackup() { S.lastBackup = today(); save(); renderBackup(); flash("Backup saved"); }
+  function backupDownload() {
+    if (!S.entries.length) { alert("Nothing to back up yet."); return; }
+    download("FinTote-backup-" + today() + ".csv", toCSV(S.entries)); markBackup();
+  }
   function backup() {
     if (!S.entries.length) { alert("Nothing to back up yet."); return; }
     var name = "FinTote-backup-" + today() + ".csv", text = toCSV(S.entries), file = null;
     try { file = new File(["\ufeff" + text], name, { type: "text/csv" }); } catch (e) {}
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    var phone = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    if (phone && file && navigator.canShare && navigator.canShare({ files: [file] })) {
       // phones: share sheet, so the file can go to Drive, email or WhatsApp
       navigator.share({ files: [file], title: "FinTote backup" }).then(markBackup).catch(function (e) {
         if (e && e.name !== "AbortError") { download(name, text); markBackup(); }
@@ -522,6 +527,7 @@
   }
   $("bkBanner").addEventListener("click", backup);
   $("backupBtn").addEventListener("click", backup);
+  $("dlBtn").addEventListener("click", backupDownload);
   $("importFile").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;
     var rd = new FileReader();
