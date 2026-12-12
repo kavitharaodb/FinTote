@@ -48,8 +48,8 @@
       <label class="box"><span class="lbl">Item</span><input id="rWhat" type="text" placeholder="e.g. rent, salary, SIP" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Item"></label>
       <label class="box"><span class="lbl">Money</span><span class="cur" id="rCur"></span><input id="rAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" aria-label="Money"></label>
       <label class="box datebox"><span class="lbl">Starts</span><span id="rDateTxt" class="datetxt"></span><input id="rDate" type="date" aria-label="Start date"></label>
-      <label class="box"><span class="lbl">Every</span>
-        <select id="rFreq" aria-label="Frequency"><option value="M">Month</option><option value="W">Week</option><option value="Q">Quarter (3 months)</option><option value="Y">Year</option></select>
+      <label class="box"><span class="lbl">Repeats</span>
+        <select id="rFreq" aria-label="Frequency"><option value="W">Weekly</option><option value="M" selected>Monthly</option><option value="Q">Quarterly</option><option value="Y">Yearly</option></select>
       </label>
       <div class="seg pay" id="rMode" role="group" aria-label="Paid by"><button type="button" data-m="UPI" class="on">UPI</button><button type="button" data-m="Net Banking">Net Bank</button><button type="button" data-m="Debit Card">Debit</button><button type="button" data-m="Credit Card">Credit</button><button type="button" data-m="Cash">Cash</button></div>
       <div class="seg" id="rKind" role="group" aria-label="Expense or earning">

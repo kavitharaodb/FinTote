@@ -32,7 +32,7 @@ For example, "food order" becomes Optional › Household › Food › Food order
 
 **Report** has Daily, Monthly, Yearly, Mid Term (3 to 5 years) and Long Term (5 to 10 years) views. It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app. **Download CSV** and **Download Excel** save the period's entries as a file on the phone or laptop. The Excel file also opens in Google Sheets.
 
-**Recurring** tab: enter the item, amount, start date, how often (every week, month, quarter or year), Paid by, and Expense or Earning. The app adds the entry on each due date. **Stop** ends it; past entries stay.
+**Recurring** tab: enter the item, amount, start date, Repeats (Weekly, Monthly, Quarterly or Yearly), Paid by, and Expense or Earning. The app adds the entry on each due date. **Stop** ends it; past entries stay.
 
 **Settings** has the currency, your repeating entries, **Back up now**, **Download backup file** and **Restore from backup**, the **PIN lock**, and a button to delete all data.
 
