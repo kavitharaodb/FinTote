@@ -111,7 +111,7 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   /* ---------- add screen ---------- */
-  var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date"), repSel = $("rep");
+  var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date"), modeSel = $("mode");
   var dateTouched = false, K = "expense";
   dateIn.value = today();
   function showDate() { $("dateTxt").innerHTML = niceDate(dateIn.value) + (dateIn.value === today() ? "<small>today</small>" : ""); }
@@ -190,17 +190,13 @@
       c = { cat: c.cat, k: c.k, t: T };
     }
     var e2 = { id: uid(), d: dateIn.value || today(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.t, a: Math.round(n * 100) / 100 };
-    if (repSel.value) { e2.rep = repSel.value; e2.rec = uid(); }
+    e2.mode = modeSel.value || "UPI";
     S.entries.push(e2);
-    if (repSel.value) {
-      S.rec = S.rec || [];
-      S.rec.push({ id: e2.rec, item: e2.item, cat: e2.cat, k: e2.k, t: e2.t, a: e2.a, start: e2.d, rep: repSel.value, last: e2.d });
-    }
     var key = norm(text); S.use[key] = (S.use[key] || 0) + 1;
     save();
-    flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? " · " + TAGS[c.t] : "") + (repSel.value ? (repSel.value === "M" ? " · Monthly" : " · Yearly") : ""));
+    flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? " · " + TAGS[c.t] : "") + " · " + e2.mode);
     renderBackup();
-    what.value = ""; amount.value = ""; sugg.hidden = true; repSel.value = ""; setKind("expense"); tagTouched = false; autoTag(); what.focus();
+    what.value = ""; amount.value = ""; sugg.hidden = true; modeSel.value = "UPI"; setKind("expense"); tagTouched = false; autoTag(); what.focus();
   });
   what.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (sugg.hidden || hi < 0)) {
@@ -212,7 +208,8 @@
   /* ---------- recurring entries ---------- */
   function addPeriod(d, rep, startDay) {
     var p = d.split("-").map(Number), y = p[0], m = p[1] - 1;
-    if (rep === "M") m += 1; else y += 1;
+    if (rep === "W") return iso(new Date(y, m, p[2] + 7));
+    if (rep === "M") m += 1; else if (rep === "Q") m += 3; else y += 1;
     var last = new Date(y, m + 1, 0).getDate(); // keep the original day, capped at month end (e.g. 31st -> 30th)
     var dt = new Date(y, m, Math.min(startDay, last));
     return iso(dt);
@@ -221,9 +218,9 @@
     if (!S.rec || !S.rec.length) return 0;
     var t = today(), added = 0;
     S.rec.forEach(function (r) {
-      var day = +r.start.slice(8), next = addPeriod(r.last, r.rep, day), guard = 0;
-      while (next <= t && guard++ < 500) {
-        S.entries.push({ id: uid(), d: next, item: r.item, cat: r.cat, k: r.k, t: r.t, a: r.a, rec: r.id, rep: r.rep });
+      var day = +r.start.slice(8), next = r.last ? addPeriod(r.last, r.rep, day) : r.start, guard = 0;
+      while (next <= t && guard++ < 1000) {
+        S.entries.push({ id: uid(), d: next, item: r.item, cat: r.cat, k: r.k, t: r.t, a: r.a, rec: r.id, rep: r.rep, mode: r.mode || "UPI" });
         r.last = next; added++;
         next = addPeriod(r.last, r.rep, day);
       }
@@ -234,7 +231,7 @@
   function renderRec() {
     var list = S.rec || [];
     $("recList").innerHTML = list.map(function (r) {
-      return "<li><div class='l'><div>" + esc(r.item) + " · " + money(r.a) + "</div><small>" + (r.rep === "M" ? "Monthly" : "Yearly") + " from " + niceDate(r.start) + " · " + esc(r.cat) + "</small></div><button class='ghost' style='width:auto;margin:0;padding:8px 12px' data-stop='" + r.id + "'>Stop</button></li>";
+      return "<li><div class='l'><div>" + esc(r.item) + " · " + money(r.a) + "</div><small>" + (REP[r.rep] || "") + " from " + niceDate(r.start) + " · " + esc(r.mode || "UPI") + " · " + esc(r.cat) + "</small></div><button class='ghost' style='width:auto;margin:0;padding:8px 12px' data-stop='" + r.id + "'>Stop</button></li>";
     }).join("");
     $("recNone").hidden = list.length > 0;
     [].forEach.call($("recList").querySelectorAll("[data-stop]"), function (b) {
@@ -244,6 +241,34 @@
       });
     });
   }
+  // Recurring tab form
+  var rDate = $("rDate"), RK = "expense";
+  rDate.value = today();
+  function showRDate() { $("rDateTxt").innerHTML = niceDate(rDate.value) + (rDate.value === today() ? "<small>today</small>" : ""); }
+  showRDate();
+  rDate.addEventListener("click", function () { openPicker(rDate); });
+  rDate.addEventListener("change", function () { if (!rDate.value) rDate.value = today(); showRDate(); });
+  function setRKind(k) { RK = k; [].forEach.call($("rKind").children, function (b) { b.classList.toggle("on", b.dataset.k === k); }); }
+  $("rKind").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) setRKind(b.dataset.k); });
+  $("rWhat").addEventListener("input", function () { var c = classify($("rWhat").value.trim() || "x"); if ($("rWhat").value.trim() && c.k === "earning") setRKind("earning"); });
+  $("rbox").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = $("rWhat").value.trim(), n = parseFloat($("rAmt").value), msg = $("rMsg");
+    msg.style.color = "var(--bad)";
+    if (!text) { msg.textContent = "Enter the item"; $("rWhat").focus(); return; }
+    if (!(n > 0)) { msg.textContent = "Enter the amount"; $("rAmt").focus(); return; }
+    var c = classify(text);
+    if (RK === "earning" && c.k !== "earning") c = { cat: "Other Income", k: "earning", t: "" };
+    if (RK === "expense" && c.k === "earning") c = { cat: "Others", k: "expense", t: "E" };
+    var r = { id: uid(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.k === "expense" ? (c.t || "E") : "", a: Math.round(n * 100) / 100,
+      start: rDate.value || today(), rep: $("rFreq").value, mode: $("rMode").value || "UPI", last: null };
+    S.rec = S.rec || []; S.rec.push(r); save();
+    var added = runRecurring();
+    msg.style.color = "";
+    msg.textContent = "Saved " + r.item + " " + money(r.a) + " · " + REP[r.rep] + (added ? " · " + added + " entr" + (added > 1 ? "ies" : "y") + " added up to today" : " · first on " + niceDate(r.start));
+    $("rWhat").value = ""; $("rAmt").value = ""; $("rFreq").value = "M"; $("rMode").value = "UPI"; setRKind("expense");
+    rDate.value = today(); showRDate(); renderRec(); renderBackup();
+  });
   var ft;
   function flash(msg, warn) {
     var f = $("flash"); f.textContent = msg; f.style.color = warn ? "var(--bad)" : ""; f.style.opacity = 1;
@@ -259,7 +284,8 @@
     [].forEach.call(document.querySelectorAll(".view"), function (s) { s.classList.toggle("active", s.id === "view-" + v); });
     if (v === "sum") renderReport();
     if (v === "add") { $("cur").textContent = curSymbol(); }
-    if (v === "set") { renderRec(); renderBackup(); renderPinState(); }
+    if (v === "set") { renderBackup(); renderPinState(); }
+    if (v === "rec") { $("rCur").textContent = curSymbol(); $("rMsg").textContent = ""; renderRec(); }
     if (v === "add") renderBackup();
     window.scrollTo(0, 0);
   }
@@ -394,7 +420,7 @@
   function entryLi(e) {
     var tg = e.t || "E";
     var tag = e.k === "expense" ? "<span class='tag" + tg + "'>" + TAGS[tg] + "</span>" : kindLabel(e.k);
-    return "<li data-id='" + e.id + "'><div class='l'><div>" + esc(e.item) + "</div><small>" + niceDate(e.d) + " · " + esc(e.cat) + " · " + tag + (e.rep ? " · " + REP[e.rep] : "") + "</small></div><b class='" + (e.k === "earning" ? "inc" : "") + "'>" + money(e.a) + "</b></li>";
+    return "<li data-id='" + e.id + "'><div class='l'><div>" + esc(e.item) + "</div><small>" + niceDate(e.d) + " · " + esc(e.cat) + " · " + tag + " · " + esc(e.mode || "UPI") + (e.rep ? " · " + REP[e.rep] : "") + "</small></div><b class='" + (e.k === "earning" ? "inc" : "") + "'>" + money(e.a) + "</b></li>";
   }
 
   /* ---------- edit sheet ---------- */
@@ -415,7 +441,8 @@
       "<h3>Edit entry</h3>" +
       "<div class='row2' style='margin-top:12px'><label class='field'><span>Item</span><input id='eItem' value='" + esc(e.item) + "'></label>" +
       "<label class='field'><span>Amount</span><input id='eAmt' type='number' inputmode='decimal' step='0.01' value='" + e.a + "'></label></div>" +
-      "<label class='field' style='margin-top:10px'><span>Date</span><input id='eDate' type='date' value='" + e.d + "'></label>" +
+      "<div class='row2' style='margin-top:10px'><label class='field'><span>Date</span><input id='eDate' type='date' value='" + e.d + "'></label>" +
+      "<label class='field'><span>Paid by</span><select id='eMode'>" + MODES.map(function (m) { return "<option" + (m === (e.mode || "UPI") ? " selected" : "") + ">" + m + "</option>"; }).join("") + "</select></label></div>" +
       "<div id='eCats'>" + catChips(st.cat) + "</div>" +
       "<div id='eTag'><div class='grp'>Type</div><div class='chips'><button type='button' data-t='E'>Essential</button><button type='button' data-t='O'>Optional</button><button type='button' data-t='L'>Luxury</button></div></div>" +
       "<button class='primary' id='eSave' type='button'>Save</button>" +
@@ -440,23 +467,27 @@
       var k = CATS[st.cat].k, t = k === "expense" ? st.t : "";
       // remember the user's choice for this word if the category or type changed
       if (st.cat !== e.cat || t !== (e.t || "")) S.learned[norm(item)] = { cat: st.cat, t: t };
-      e.item = cap(norm(item)); e.a = Math.round(a * 100) / 100; e.d = $("eDate").value || e.d; e.cat = st.cat; e.k = k; e.t = t;
+      e.item = cap(norm(item)); e.a = Math.round(a * 100) / 100; e.d = $("eDate").value || e.d; e.cat = st.cat; e.k = k; e.t = t; e.mode = $("eMode").value;
       save(); closeSheet(); renderReport();
     };
   }
 
   /* ---------- CSV, share, settings ---------- */
-  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Currency", "Amount", "Recurrence"];
-  var REP = { M: "Monthly", Y: "Yearly" };
+  var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Currency", "Amount", "Paid by", "Recurrence"];
+  var REP = { W: "Weekly", M: "Monthly", Q: "Quarterly", Y: "Yearly" };
+  var MODES = ["UPI", "Bank", "Debit Card", "Credit Card", "Cash"];
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  function toCSV(list) {
-    return [HEAD.map(csvCell).join(",")].concat(list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
+  function rowsOf(list) {
+    return list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
       return [niceDate(e.d), e.item, e.k === "earning" ? "Income" : e.k === "investment" ? "Investment" : "Spend",
-        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, S.cur || "INR", e.a, REP[e.rep] || "One-off"].map(csvCell).join(",");
-    })).join("\n");
+        e.k === "expense" ? TAGS[e.t || "E"] : "", broadOf(e.cat), e.cat, S.cur || "INR", e.a, e.mode || "UPI", REP[e.rep] || "One-off"];
+    });
   }
-  function download(name, text) {
-    var blob = new Blob(["﻿" + text], { type: "text/csv" });
+  function toCSV(list) {
+    return [HEAD].concat(rowsOf(list)).map(function (r) { return r.map(csvCell).join(","); }).join("\n");
+  }
+  function download(name, text) { saveBlob(name, new Blob(["\ufeff" + text], { type: "text/csv" })); }
+  function saveBlob(name, blob) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
@@ -498,6 +529,58 @@
       window.location.href = "mailto:?subject=" + encodeURIComponent("FinTote report: " + label()) +
         "&body=" + encodeURIComponent(text + "\n\n(Attach " + name + " from your Downloads folder for all entries.)");
     }, 400);
+  });
+
+  /* ---------- Excel (.xlsx) file: tiny writer, no library ---------- */
+  var CRC = (function () { var t = [], c; for (var n = 0; n < 256; n++) { c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = -1; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+  function zip(files) { // stored (no compression) zip
+    var enc = new TextEncoder(), parts = [], cen = [], off = 0;
+    function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+    function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    files.forEach(function (f) {
+      var nm = enc.encode(f[0]), dt = enc.encode(f[1]), cr = crc32(dt);
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(dt.length), u32(dt.length), u16(nm.length));
+      var lh = new Uint8Array([].concat(u32(0x04034b50), common, u16(0)));
+      parts.push(lh, nm, dt);
+      cen.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), common, u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nm);
+      off += lh.length + nm.length + dt.length;
+    });
+    var csize = cen.reduce(function (s, x) { return s + x.length; }, 0);
+    var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(csize), u32(off), u16(0)));
+    return new Blob(parts.concat(cen, [end]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function xesc(v) { return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ""); }
+  function colName(i) { return String.fromCharCode(65 + i); }
+  function toXLSX(list) {
+    var rows = [HEAD].concat(rowsOf(list));
+    var data = rows.map(function (r, ri) {
+      return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
+        var ref = colName(ci) + (ri + 1);
+        if (typeof v === "number") return '<c r="' + ref + '"><v>' + v + "</v></c>";
+        return '<c r="' + ref + '" t="inlineStr"' + (ri === 0 ? ' s="1"' : "") + "><is><t>" + xesc(v) + "</t></is></c>";
+      }).join("") + "</row>";
+    }).join("");
+    var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    return zip([
+      ["[Content_Types].xml", X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ["_rels/.rels", X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ["xl/workbook.xml", X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="FinTote" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ["xl/_rels/workbook.xml.rels", X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ["xl/styles.xml", X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+      ["xl/worksheets/sheet1.xml", X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="10" width="14" customWidth="1"/></cols><sheetData>' + data + "</sheetData></worksheet>"]
+    ]);
+  }
+  function fileBase() { return "FinTote-" + label().replace(/[^\w]+/g, "-").replace(/-+$/, ""); }
+  $("csvBtn").addEventListener("click", function () {
+    var list = inRange(); if (!list.length) { $("shareMsg").textContent = "No entries for " + label() + "."; return; }
+    download(fileBase() + ".csv", toCSV(list));
+    $("shareMsg").textContent = "Saved " + fileBase() + ".csv to Downloads.";
+  });
+  $("xlsxBtn").addEventListener("click", function () {
+    var list = inRange(); if (!list.length) { $("shareMsg").textContent = "No entries for " + label() + "."; return; }
+    saveBlob(fileBase() + ".xlsx", toXLSX(list));
+    $("shareMsg").textContent = "Saved " + fileBase() + ".xlsx to Downloads. Opens in Excel or Google Sheets.";
   });
 
   var curSel = $("curSel");
@@ -548,7 +631,9 @@
         var cat = CATS[catIn] ? catIn : classify(r[1]).cat, k = CATS[cat].k;
         var ne = { id: uid(), d: d, item: r[1], cat: cat, k: k, t: k === "expense" ? (cls === "Optional" ? "O" : cls === "Luxury" ? "L" : "E") : "", a: a };
         var rp = newFmt && col("Recurrence") >= 0 ? r[col("Recurrence")] : "";
-        if (rp === "Monthly") ne.rep = "M"; else if (rp === "Yearly") ne.rep = "Y";
+        Object.keys(REP).forEach(function (k) { if (REP[k] === rp) ne.rep = k; });
+        var md = newFmt && col("Paid by") >= 0 ? r[col("Paid by")] : "";
+        ne.mode = MODES.indexOf(md) >= 0 ? md : "UPI";
         added.push(ne);
       });
       if (!added.length) { alert("No entries found in that file."); return; }
@@ -559,7 +644,7 @@
       added.forEach(function (e) {
         if (!e.rep) return;
         var key = e.item + "|" + e.rep + "|" + e.cat, r = recs[key];
-        if (!r) r = recs[key] = { id: uid(), item: e.item, cat: e.cat, k: e.k, t: e.t, a: e.a, start: e.d, rep: e.rep, last: e.d };
+        if (!r) r = recs[key] = { id: uid(), item: e.item, cat: e.cat, k: e.k, t: e.t, a: e.a, start: e.d, rep: e.rep, mode: e.mode, last: e.d };
         if (e.d < r.start) r.start = e.d;
         if (e.d >= r.last) { r.last = e.d; r.a = e.a; }
         e.rec = r.id;

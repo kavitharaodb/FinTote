@@ -17,7 +17,7 @@ It's small (about 150 KB), works offline, and keeps your data only on your phone
 2. **Item:** type a few letters, for example `f`, and tap a suggestion such as **Food**. You can also type any word of your own.
 3. **Money:** enter the amount.
 4. **Expense / Earning:** Expense is selected by default. Tap **Earning** for income.
-5. **Recurrence:** One-off by default. Choose **Monthly** or **Yearly** for things like rent, EMI or salary, and the app adds them automatically.
+5. **Paid by:** UPI by default. Change to Bank, Debit Card, Credit Card or Cash.
 6. **Essential / Optional / Luxury:** the app picks one by itself from the item. Tap to change it, and the app remembers your choice for that word.
 7. Tap **Save**.
 
@@ -30,7 +30,9 @@ The app classifies each entry by itself, on four levels:
 
 For example, "food order" becomes Optional › Household › Food › Food order. Earnings (Salary, Interest & Dividend, Rental Income, Capital Gains, Other Income) and Investment (SIP / MF, RD, FD, Stocks / Bonds, PPF, Other Investment) have no class. The word list in `dict.js` has about 1,000 everyday expense types. If a category is wrong, open **Report**, tap the entry and change it. In Report, tap a broad group to see its categories. The app remembers the change for that word.
 
-**Report** has Daily, Monthly, Yearly, Mid Term (3 to 5 years) and Long Term (5 to 10 years) views. It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app.
+**Report** has Daily, Monthly, Yearly, Mid Term (3 to 5 years) and Long Term (5 to 10 years) views. It covers Earnings, Spent (split into Essential, Optional and Luxury), Investment, and Surplus / Deficit. **Share report** sends the summary and a CSV file (which opens in Excel) by email, WhatsApp or any other app. **Download CSV** and **Download Excel** save the period's entries as a file on the phone or laptop. The Excel file also opens in Google Sheets.
+
+**Recurring** tab: enter the item, amount, start date, how often (every week, month, quarter or year), Paid by, and Expense or Earning. The app adds the entry on each due date. **Stop** ends it; past entries stay.
 
 **Settings** has the currency, your repeating entries, **Back up now**, **Download backup file** and **Restore from backup**, the **PIN lock**, and a button to delete all data.
 

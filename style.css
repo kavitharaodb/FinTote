@@ -136,3 +136,16 @@ button,input,select{font:inherit;color:inherit}
 .banner{padding:8px 12px;font-size:13px}
 main{padding-top:10px}
 .cur{font-size:18px}
+
+#rbox{display:flex;flex-direction:column;gap:9px}
+.bottom button{padding:10px 4px;font-size:14px}
+@media (max-height:600px){
+  .hero,#box,#rbox{gap:6px}
+  .box input,.box select{padding:6px 0}
+  .datetxt{padding:8px 0}
+  .seg button{padding:7px}
+  #box .primary{padding:11px}
+  .bottom{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+  .bottom button{padding:8px 4px}
+}
+#view-sum .row2 .ghost{font-size:14px;padding:12px 6px;white-space:nowrap}
