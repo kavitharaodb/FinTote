@@ -111,7 +111,11 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   /* ---------- add screen ---------- */
-  var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date"), modeSel = $("mode");
+  var what = $("what"), amount = $("amount"), sugg = $("sugg"), dateIn = $("date");
+  // Paid by: one-tap buttons
+  function payGet(id) { var b = $(id).querySelector(".on"); return b ? b.dataset.m : "UPI"; }
+  function paySet(id, m) { [].forEach.call($(id).children, function (b) { b.classList.toggle("on", b.dataset.m === m); }); }
+  ["mode", "rMode"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) paySet(id, b.dataset.m); }); });
   var dateTouched = false, K = "expense";
   dateIn.value = today();
   function showDate() { $("dateTxt").innerHTML = niceDate(dateIn.value) + (dateIn.value === today() ? "<small>today</small>" : ""); }
@@ -190,13 +194,13 @@
       c = { cat: c.cat, k: c.k, t: T };
     }
     var e2 = { id: uid(), d: dateIn.value || today(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.t, a: Math.round(n * 100) / 100 };
-    e2.mode = modeSel.value || "UPI";
+    e2.mode = payGet("mode");
     S.entries.push(e2);
     var key = norm(text); S.use[key] = (S.use[key] || 0) + 1;
     save();
     flash("Saved " + e2.item + " " + money(n) + " · " + c.cat + (c.t ? " · " + TAGS[c.t] : "") + " · " + e2.mode);
     renderBackup();
-    what.value = ""; amount.value = ""; sugg.hidden = true; modeSel.value = "UPI"; setKind("expense"); tagTouched = false; autoTag(); what.focus();
+    what.value = ""; amount.value = ""; sugg.hidden = true; paySet("mode", "UPI"); setKind("expense"); tagTouched = false; autoTag(); what.focus();
   });
   what.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (sugg.hidden || hi < 0)) {
@@ -261,12 +265,12 @@
     if (RK === "earning" && c.k !== "earning") c = { cat: "Other Income", k: "earning", t: "" };
     if (RK === "expense" && c.k === "earning") c = { cat: "Others", k: "expense", t: "E" };
     var r = { id: uid(), item: cap(norm(text)), cat: c.cat, k: c.k, t: c.k === "expense" ? (c.t || "E") : "", a: Math.round(n * 100) / 100,
-      start: rDate.value || today(), rep: $("rFreq").value, mode: $("rMode").value || "UPI", last: null };
+      start: rDate.value || today(), rep: $("rFreq").value, mode: payGet("rMode"), last: null };
     S.rec = S.rec || []; S.rec.push(r); save();
     var added = runRecurring();
     msg.style.color = "";
     msg.textContent = "Saved " + r.item + " " + money(r.a) + " · " + REP[r.rep] + (added ? " · " + added + " entr" + (added > 1 ? "ies" : "y") + " added up to today" : " · first on " + niceDate(r.start));
-    $("rWhat").value = ""; $("rAmt").value = ""; $("rFreq").value = "M"; $("rMode").value = "UPI"; setRKind("expense");
+    $("rWhat").value = ""; $("rAmt").value = ""; $("rFreq").value = "M"; paySet("rMode", "UPI"); setRKind("expense");
     rDate.value = today(); showRDate(); renderRec(); renderBackup();
   });
   var ft;
@@ -475,7 +479,7 @@
   /* ---------- CSV, share, settings ---------- */
   var HEAD = ["Date", "Item", "Type", "Class", "Broad Category", "Category", "Currency", "Amount", "Paid by", "Recurrence"];
   var REP = { W: "Weekly", M: "Monthly", Q: "Quarterly", Y: "Yearly" };
-  var MODES = ["UPI", "Bank", "Debit Card", "Credit Card", "Cash"];
+  var MODES = ["UPI", "Net Banking", "Debit Card", "Credit Card", "Cash"];
   function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function rowsOf(list) {
     return list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).map(function (e) {
@@ -633,6 +637,7 @@
         var rp = newFmt && col("Recurrence") >= 0 ? r[col("Recurrence")] : "";
         Object.keys(REP).forEach(function (k) { if (REP[k] === rp) ne.rep = k; });
         var md = newFmt && col("Paid by") >= 0 ? r[col("Paid by")] : "";
+        if (md === "Bank") md = "Net Banking";
         ne.mode = MODES.indexOf(md) >= 0 ? md : "UPI";
         added.push(ne);
       });

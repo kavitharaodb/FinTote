@@ -17,7 +17,7 @@ It's small (about 150 KB), works offline, and keeps your data only on your phone
 2. **Item:** type a few letters, for example `f`, and tap a suggestion such as **Food**. You can also type any word of your own.
 3. **Money:** enter the amount.
 4. **Expense / Earning:** Expense is selected by default. Tap **Earning** for income.
-5. **Paid by:** UPI by default. Change to Bank, Debit Card, Credit Card or Cash.
+5. **Paid by:** UPI by default. One tap to change to Net Banking, Debit Card, Credit Card or Cash.
 6. **Essential / Optional / Luxury:** the app picks one by itself from the item. Tap to change it, and the app remembers your choice for that word.
 7. Tap **Save**.
 
